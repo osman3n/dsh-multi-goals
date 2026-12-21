@@ -598,8 +598,6 @@ window.__ModuleLoader__.load({
           }
         }, [sessionId]);
 
-        if (!active) return null;
-
         const view = snap.view;
         const main = view ? view.mainGoal : null;
         const goals = view && Array.isArray(view.goals) ? view.goals.slice() : [];
@@ -617,6 +615,17 @@ window.__ModuleLoader__.load({
         const agentMode = !!view && view.priorityMode === 'agent';
         const hasSet = !!view && view.hasSet;
         const busyNow = busy !== null;
+        // Stay out of the composer until the board actually has something on
+        // it — a built-in goal, side goals, a pending proposal or a live run —
+        // the same way DSH's own goal bar only appears once a goal exists.
+        const hasContent = !!main || total > 0
+          || !!(view && (view.proposal || (view.run && view.run.active) || view.builtin));
+
+        React.useEffect(() => {
+          if (!hasContent && open) setOpen(false);
+        }, [hasContent, open]);
+
+        if (!active || !hasContent) return null;
 
         // ----------------------------------------------------------- actions
 

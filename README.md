@@ -15,7 +15,13 @@ its own stored main goal and its own round button.
 ## What you get
 
 - **One compact bar above the composer** — styled like the built-in goal bar.
-  It reads `Ongoing goal · <main goal>` (DSH's goal objective; or
+  Like DSH's own goal bar, it is **only there when a goal is in play**: an
+  empty board (no DSH goal, no side goals, no pending proposal, no run)
+  renders nothing at all. Create a goal with
+  `/goal <objective>`, `/goal side add <title>`, the agent's tools, or accept a
+  proposal in the bar — from then on the bar is visible. If the last goal,
+  proposal and run are cleared, the bar disappears again. It reads
+  `Ongoing goal · <main goal>` (DSH's goal objective; or
   `Side goals · <next goal>` when no main goal is set), with the `done/total`
   count, one ▶ / ■ round button only when the plugin's own run driver is in
   use, and a chevron that opens or closes the
@@ -202,7 +208,7 @@ Optional keys in the bundle's config (`cordis.patch.yml` / plugin settings):
 
 ```
 node --check index.js client.js           # syntax
-npm test                                  # node:test unit tests (39 tests)
+npm test                                  # node:test unit tests (40 tests)
 ```
 
 Source layout:

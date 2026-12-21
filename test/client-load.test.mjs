@@ -446,15 +446,16 @@ test('client bundle loads, registers the dock entry, and renders a view snapshot
   assert.equal(mounts.length, 1, '$mount is lazy and called once');
 });
 
-test('an empty board lets the user set the main goal from the UI', async () => {
+test('an empty board renders nothing; once a goal exists the board can add a main goal', async () => {
   let definition;
   const win = { __ModuleLoader__: { load(def) { definition = def; } } };
+  const timers = [];
   // eslint-disable-next-line no-new-func
   new Function('window', 'document', 'setInterval', 'clearInterval', 'console', source)(
     win,
-    { visibilityState: 'hidden' },
-    setInterval,
-    clearInterval,
+    { visibilityState: 'visible' },
+    (fn) => { timers.push(fn); return timers.length; },
+    () => {},
     console
   );
 
@@ -535,6 +536,27 @@ test('an empty board lets the user set the main goal from the UI', async () => {
   try {
     mini.mount(Dock, { sessionId: 'session-empty', keyboard: { state: {} } });
     await tick();
+    assert.equal(mini.inst.lastTree, null, 'an empty board renders nothing — no bar, no panel');
+    assert.equal(byClass(mini.inst.lastTree, 'mg-bar').length, 0);
+
+    // The user adds a side goal (/goal side add ...); the next poll shows the bar.
+    current = {
+      ...current,
+      hasSet: true,
+      setId: 'set-side',
+      revision: 1,
+      goals: [{
+        id: 'g-side', title: 'First side goal', status: 'pending', note: '', order: 0,
+        createdAt: now, updatedAt: now, completedAt: null
+      }],
+      counts: { total: 1, pending: 1, in_progress: 0, done: 0, blocked: 0 }
+    };
+    assert.ok(timers.length > 0, 'the dock polls for view changes');
+    timers[timers.length - 1]();
+    await tick();
+    assert.equal(byClass(mini.inst.lastTree, 'mg-bar').length, 1, 'a goal on the board brings the bar back');
+    assert.match(text(mini.inst.lastTree), /First side goal/);
+
     byClass(mini.inst.lastTree, 'mg-bar-main')[0].props.onClick();
     await tick();
 
@@ -566,6 +588,81 @@ test('an empty board lets the user set the main goal from the UI', async () => {
     const mainCard = byClass(mini.inst.lastTree, 'mg-main-text');
     assert.ok(mainCard.length >= 1);
     assert.match(text(mainCard[0]), /Ship the QA harness v1/);
+  } finally {
+    mini.unmount();
+  }
+});
+
+test('a pending proposal keeps the bar visible so the user can confirm it', async () => {
+  let definition;
+  const win = { __ModuleLoader__: { load(def) { definition = def; } } };
+  // eslint-disable-next-line no-new-func
+  new Function('window', 'document', 'setInterval', 'clearInterval', 'console', source)(
+    win,
+    { visibilityState: 'hidden' },
+    setInterval,
+    clearInterval,
+    console
+  );
+
+  const mini = createMiniReact();
+  const plugin = definition.factory((name) => {
+    if (name === 'react') return mini.React;
+    throw new Error(`unexpected module request: ${name}`);
+  });
+
+  const proposalView = {
+    ...testView,
+    sessionId: 'session-proposal',
+    hasSet: false,
+    setId: null,
+    revision: 0,
+    mainGoal: null,
+    goals: [],
+    counts: { total: 0, pending: 0, in_progress: 0, done: 0, blocked: 0 },
+    proposal: {
+      id: 'proposal-1', summary: 'Split the work into side goals', mode: 'append',
+      goals: [{ title: 'Proposal from the agent' }], createdAt: '2026-12-21T04:00:00.000Z'
+    },
+    run: { active: false, inFlight: false, round: 0, maxRounds: 256, lastMessage: null, currentGoalTitle: null }
+  };
+
+  const registrations = [];
+  const slots = {
+    inject(name, register) {
+      const dispose = register();
+      return typeof dispose === 'function' ? dispose : () => {};
+    },
+    register(entry, component) {
+      registrations.push({ entry, component });
+      return () => {};
+    }
+  };
+  const locale = { register() {}, bind() { return () => undefined; } };
+  const ctx = {
+    slots,
+    remote: { async $mount() {} },
+    get(key) {
+      if (key === 'slots') return slots;
+      if (key === 'locale') return locale;
+      if (key === 'remote.multiGoals') return { async view() { return { ok: true, value: proposalView }; } };
+      return undefined;
+    },
+    effect(fn) { return fn(); }
+  };
+
+  plugin.apply(ctx);
+  const Dock = registrations[0].component;
+  try {
+    mini.mount(Dock, { sessionId: 'session-proposal', keyboard: { state: {} } });
+    await tick();
+    assert.equal(byClass(mini.inst.lastTree, 'mg-bar').length, 1, 'a pending proposal shows the bar');
+
+    byClass(mini.inst.lastTree, 'mg-bar-main')[0].props.onClick();
+    await tick();
+    const panel = byClass(mini.inst.lastTree, 'mg-panel')[0];
+    assert.ok(panel, 'the board opens on a pending proposal');
+    assert.match(text(panel), /Proposal from the agent/);
   } finally {
     mini.unmount();
   }
