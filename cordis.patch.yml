@@ -1,0 +1,10 @@
+# Multi-goals — host half.
+#
+# This row is the single place the plugin is configured. `plugin_manager
+# set_bundle` rewrites the enabled state of the package itself; the keys below
+# tune the host behaviour.
+- insert:
+    - id: multi-goals
+      name: '@osman3n/dsh-multi-goals'
+      config:
+        defaultMaxRounds: 256

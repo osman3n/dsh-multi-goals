@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Multi-goals">
+  <defs>
+    <linearGradient id="mg-bg" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3b82f6"/>
+      <stop offset="1" stop-color="#6d28d9"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="15" fill="url(#mg-bg)"/>
+  <circle cx="32" cy="32" r="13" fill="none" stroke="#ffffff" stroke-width="3.2" opacity="0.95"/>
+  <circle cx="32" cy="32" r="5" fill="#ffffff"/>
+  <g stroke="#ffffff" stroke-width="3.4" stroke-linecap="round">
+    <path d="M32 12v5"/>
+    <path d="M32 47v5"/>
+    <path d="M12 32h5"/>
+    <path d="M47 32h5"/>
+    <path d="M17.9 17.9l3.5 3.5"/>
+    <path d="M42.6 42.6l3.5 3.5"/>
+    <path d="M46.1 17.9l-3.5 3.5"/>
+    <path d="M21.4 42.6l-3.5 3.5"/>
+  </g>
+  <circle cx="46" cy="19" r="4.5" fill="#fbbf24"/>
+</svg>

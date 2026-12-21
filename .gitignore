@@ -1,0 +1,8 @@
+# Scratch / probe artifacts (not part of the plugin)
+.tmp/
+tmp-ref/
+.ptc-repl-*.js
+*.out.txt
+
+# Dependencies
+node_modules/
