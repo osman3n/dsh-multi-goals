@@ -1,28 +1,38 @@
 # Multi-goals for DeepSeek Harness
 
-A goal board for DSH: one **main goal** for the project's overall direction and a
-flat, ordered list of **side goals** with status and a working note. Set and
-adjust them from chat (the model proposes, you confirm) or directly in the board
-above the composer. Optionally let DSH work through the side goals on its own,
-one at a time, until each one is done or blocked.
+A goal board for DSH that extends the built-in `/goal`. DSH's own goal is the
+**main goal**; the board adds a flat, ordered list of **side goals** with status
+and a working note underneath it. Set and adjust them from chat (the model
+proposes, you confirm), directly in the board above the composer, or with the
+extended `/goal` command (`/goal side ...`). While the built-in goal is active,
+DSH's own goal rounds keep the session going: on each round the agent reads the
+board and works the topmost open side goal under the main goal.
 
-This plugin is additive: it does not replace or interfere with the built-in
-`/goal` and single-goal tools.
+The plugin does not create a second goal or a second round driver while DSH's
+goal service is present. On a host without that service the board falls back to
+its own stored main goal and its own round button.
 
 ## What you get
 
 - **One compact bar above the composer** — styled like the built-in goal bar.
-  It reads `Ongoing goal · <main goal>` (or `Side goals · <next goal>` when no
-  main goal is set), with the `done/total` count, a round indicator while a
-  run is active, one round ▶ / ■ button, and a chevron that opens or closes the
+  It reads `Ongoing goal · <main goal>` (DSH's goal objective; or
+  `Side goals · <next goal>` when no main goal is set), with the `done/total`
+  count, one ▶ / ■ round button only when the plugin's own run driver is in
+  use, and a chevron that opens or closes the
   board. The whole left part of the bar is also a button, so one click is
   enough. `Esc` or a click outside closes the panel. The bar takes the same
   responsive size as the built-in goal bar: 36 px tall, centered, as wide as
   the composer card and narrower on small windows, with long text truncated
   by an ellipsis so the row never wraps or grows.
-- **Main goal** — the overall direction. It has an optional note and is marked
-  done **only by you** (the checkbox in the board). The model can read it and
-  propose changes, but it never closes it.
+- **Main goal** — DSH's built-in goal. `/goal <objective>` creates it,
+  `/goal edit <objective>` changes it, `get_goal` / `update_goal` are the
+  model's tools for it. The board is a second window on the same goal: the
+  pencil edits its objective, the checkbox marks it done (or reopens it as a
+  fresh built-in goal with the same objective), and the row shows its phase,
+  activation and built-in round count (`Built-in goal (active) · 2/50 rounds`).
+  When DSH's goal is paused or blocked, the board says so; resuming via
+  `/goal resume`, the built-in goal bar, or the board re-arms the same goal.
+  The plugin's agent tools cannot complete or rewrite the main goal.
 - **Side goals** — concrete pieces of work in a list, each with:
   - **status**: pending, in progress, done, blocked,
   - **note**: the evidence for done, the reason for blocked, or a progress note,
@@ -48,20 +58,30 @@ This plugin is additive: it does not replace or interfere with the built-in
   of the board; nothing changes until you press **Confirm** (or **Dismiss**).
   Accepted proposals are applied with `replace` (new list) or `append` (add the
   missing titles) semantics.
-- **Unattended run** — press the round ▶ button and DSH works the side goals one
-  at a time in the same session: the topmost open goal first. Each round is a
-  normal agent turn started by the plugin, carrying a `<multi_goal_round>`
-  prompt naming the round number, the main goal, the goal for this round and
-  the board state. The model reports back with `multi_goal_set` (status/note).
-  The run waits for the agent to go idle; a round that ends without closing its
-  goal continues with the same goal; after several rounds without any board
-  change the run stops and reports what stalled. It also stops when the round
-  limit is reached, when no open side goal remains, or when you press the ■
-  button. While a run is active, ⏸ pauses scheduling: the round in flight
-  finishes, no new round starts, and the round budget stays. ▶ resumes the
-  same run. The bar shows `Round n/m` while running (dimmed without the pulse
-  when paused). When only the main goal is left open it is yours to judge and
-  mark done.
+- **Rounds come from DSH's goal** — with the built-in goal active, its own
+  round driver starts the next turn whenever the agent goes idle. The agent's
+  system guidance says: the built-in goal is the main goal, the board holds
+  the side goals, work them top-first and report with `multi_goal_set`; mark
+  the main goal complete only when its objective is actually achieved and
+  every side goal is done. The plugin does not start a second round: its ▶ / ■
+  buttons are hidden while the built-in goal service is present, and
+  `startRun` refuses (or stops an older run) while the built-in goal is active
+  and armed. So one activation of `/goal` is enough to drive both the main goal
+  and the side-goal list.
+- **Legacy unattended run** (hosts without the goal service) — press the round
+  ▶ button and the plugin works the side goals one at a time in the same
+  session: the topmost open goal first. Each round is a normal agent turn
+  started by the plugin, carrying a `<multi_goal_round>` prompt naming the round
+  number, the main goal, the goal for this round and the board state. The
+  model reports back with `multi_goal_set` (status/note). The run waits for the
+  agent to go idle; a round that ends without closing its goal continues with
+  the same goal; after several rounds without any board change the run stops
+  and reports what stalled. It also stops when the round limit is reached, when
+  no open side goal remains, or when you press the ■ button. While a run is
+  active, ⏸ pauses scheduling: the round in flight finishes, no new round
+  starts, and the round budget stays. ▶ resumes the same run. The bar shows
+  `Round n/m` while running. In this mode the main goal lives in the plugin's
+  store and only you can mark it done.
 - **Safe model updates** — the model's tools cannot create, delete, clear,
   confirm a proposal, switch the mode, or start/stop a run. Marking a goal done
   or blocked through the tool requires a non-empty note (evidence or reason),
@@ -114,13 +134,38 @@ every conversation (including a fresh one). The bundle is also listed as
 - **Scope switch** — the `Goals scope` select at the left of the footer (Session
   / Workspace / Project). Lists are persisted on disk immediately.
 
+### The extended `/goal` command
+
+The plugin registers a per-agent `/goal` that keeps every built-in form and
+adds side-goal subcommands. It is mounted in each agent's own scope layer, so
+the built-in `/goal` definition itself is untouched and the plugin's copy
+disappears with the agent or when the plugin unloads.
+
+| Command | Effect |
+| --- | --- |
+| `/goal` | Show the built-in goal (status, rounds, activation) and the side-goal list. |
+| `/goal <objective>` | Create the built-in goal. If one is active/paused/blocked, the command reports that; use `edit` or `clear` first. |
+| `/goal edit <objective>` | Change the built-in goal's objective. |
+| `/goal pause` · `/goal resume` | Pause or re-arm the built-in goal. |
+| `/goal clear` | Clear the built-in goal **and** the side goals of the active scope. |
+| `/goal side` · `/goal side list` | List side goals with numbers, status, note and the next one. |
+| `/goal side add <title>` | Append a side goal (max 50, unique titles). |
+| `/goal side done <n>` · `reopen <n>` | Mark side goal n done (from the command you are the user, so no note is required) or pending again. |
+| `/goal side remove <n>` | Delete side goal n. |
+| `/goal side top <n>` | Move side goal n to the top (the work order; priorities are not a separate field). |
+
+Indexes `n` are the 1-based positions shown by `/goal side`. Anything that is
+not a control word or a side subcommand is still an objective: `/goal side
+quest to mars` creates a built-in goal with that text. Side-goal ordering also
+works from the board (arrows, drag, `Auto`).
+
 ### Model tools
 
 | Tool | What it does |
 | --- | --- |
-| `multi_goal_status` | Reads the board (main goal, side goals in order with ids/status/note, pending proposal, run state). |
-| `multi_goal_propose` | Stores a `replace` or `append` proposal for **your** confirmation. Can also propose the main goal. Goals are listed in the intended order. |
-| `multi_goal_set` | Updates one goal's status and/or note. Side goals: pending, in_progress, done (needs evidence note), blocked (needs reason note). Main goal: note or `active` only — done is user-only. |
+| `multi_goal_status` | Reads the board: DSH's goal as the main goal (with phase/activation/rounds), side goals in order with ids/status/note, pending proposal, run state. |
+| `multi_goal_propose` | Stores a `replace` or `append` proposal for **your** confirmation. A proposed `mainGoal` becomes the built-in goal's objective when confirmed (empty clears it); leaving it out on `replace` keeps DSH's current objective. Goals are listed in the intended order. |
+| `multi_goal_set` | Updates one goal's status and/or note. Side goals: pending, in_progress, done (needs evidence note), blocked (needs reason note). Main goal: `active` only, no note — its objective, completion and rounds belong to DSH's built-in goal tools (`update_goal`). |
 | `multi_goal_reorder` | Moves a side goal `up`, `down` or to the `top`; only allowed when the user has turned the `Auto` switch on. |
 
 ## Storage and privacy
@@ -131,10 +176,12 @@ State lives in one JSON file under the DSH home directory:
 %USERPROFILE%\.dsh\multi-goals\goals.json     (or $DSH_HOME/multi-goals/goals.json)
 ```
 
-It contains only what you typed into the board: goal titles, notes, statuses,
-list order, scopes and small per-session preferences. Writes are atomic (temp
-file + rename) and re-read on startup. Run progress, the in-flight round and
-pending proposals are process memory only. Delete the file to reset everything.
+It contains only the side-goal board: titles, notes, statuses, list order,
+scopes and small per-session preferences. The built-in main goal is stored by
+DSH in its own session state, not in this file. Writes are atomic (temp file +
+rename) and re-read on startup. Run progress, the in-flight round and pending
+proposals are process memory only. Delete the file to reset the side-goal
+board.
 
 Limitation: the workspace/project scopes are shared through that one file on
 this host; there is no cross-machine sync. A session's own scope preference is
@@ -147,15 +194,15 @@ Optional keys in the bundle's config (`cordis.patch.yml` / plugin settings):
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `defaultMaxRounds` | `256` | Default round budget for a pressed **▶** (1–1000). |
-| `blockAfterStalledRounds` | `5` | Auto-pause a run after this many consecutive rounds that change nothing on the assigned goal (1–100). |
+| `defaultMaxRounds` | `256` | Legacy mode only: default round budget for a pressed **▶** (1–1000). With DSH's goal the built-in `maxGoalRounds` applies. |
+| `blockAfterStalledRounds` | `5` | Legacy mode only: auto-pause a run after this many consecutive rounds that change nothing on the assigned goal (1–100). |
 | `defaultScope` | `session` | Scope used for a brand-new session. |
 
 ## Development
 
 ```
 node --check index.js client.js           # syntax
-npm test                                  # node:test unit tests (26 tests)
+npm test                                  # node:test unit tests (39 tests)
 ```
 
 Source layout:
@@ -165,6 +212,7 @@ Source layout:
 - `lib/store.js` — JSON persistence under the DSH home directory
 - `lib/goals.js` — service: user actions, proposals, round driver, event wiring
 - `lib/tools.js` — the four model-facing tools
+- `lib/command.js` — the extended `/goal` command (grammar, executor, per-agent mounting)
 - `lib/render.js` — plain-text board and round prompt renderers
 - `lib/remote.js` — typed remote descriptors used by the client
 - `client.js` — browser module: the goal bar + board panel
@@ -173,9 +221,19 @@ Source layout:
 
 ## Known limits
 
-- Two levels, one list: a single main goal plus an ordered list of side goals.
-  Order is the only priority; there is no separate priority field anymore.
-- Runs start only from the bar/footer button; the model cannot start a run by
-  itself.
-- A run uses the session's own agent. If the session has never been used, the
-  board explains there is no live agent yet — send any chat message once.
+- Two levels, one list: DSH's single goal as the main goal plus an ordered list
+  of side goals. Order is the only priority; there is no separate priority
+  field.
+- The extended `/goal` shadows the built-in command inside each live agent's
+  scope. If another plugin also shadows `/goal` for the same agent, the later
+  registration wins in that layer; removing this plugin restores DSH's own
+  `/goal`.
+- Built-in goal rounds stop on their own rules (`maxGoalRounds`, blocking,
+  pausing). The board only reads that state; it does not raise the round cap.
+  Use `/goal edit` / the built-in goal bar or `update_goal` when a bigger cap
+  is needed.
+- Legacy runs start only from the bar/footer button; the model cannot start a
+  run by itself.
+- A legacy run uses the session's own agent. If the session has never been
+  used, the board explains there is no live agent yet — send any chat message
+  once.

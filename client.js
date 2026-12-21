@@ -69,6 +69,7 @@ window.__ModuleLoader__.load({
       barActive: 'Ongoing goal',
       barSide: 'Side goals',
       barDone: 'Goal achieved',
+      builtinMeta: 'Built-in goal ({phase}) · {round}/{max} rounds',
       barToggle: 'Open or close the goals panel',
       barExpand: 'Open goals panel',
       barCollapse: 'Close goals panel',
@@ -156,6 +157,7 @@ window.__ModuleLoader__.load({
       barActive: '进行中的目标',
       barSide: '支线目标',
       barDone: '目标已达成',
+      builtinMeta: '内置目标（{phase}） · 已进行 {round}/{max} 轮',
       barToggle: '打开或关闭目标面板',
       barExpand: '打开目标面板',
       barCollapse: '关闭目标面板',
@@ -607,6 +609,11 @@ window.__ModuleLoader__.load({
         const openCount = view ? view.counts.pending + view.counts.in_progress : 0;
         const run = view ? view.run : null;
         const running = !!(run && run.active);
+        // With DSH's own goal service present, that goal is the MAIN goal and
+        // its round driver owns continuation; the plugin's own play controls
+        // are not offered.
+        const ownDriver = !!view && !view.builtinAvailable;
+        const builtin = view && view.builtin ? view.builtin : null;
         const agentMode = !!view && view.priorityMode === 'agent';
         const hasSet = !!view && view.hasSet;
         const busyNow = busy !== null;
@@ -839,7 +846,7 @@ window.__ModuleLoader__.load({
                   className: 'mg-bar-count',
                   title: t('barCountsFull', { done: doneCount, total })
                 }, t('barCounts', { done: doneCount, total })) : null),
-            view ? runButtons : null,
+            view ? (ownDriver ? runButtons : null) : null,
             h('button', {
               type: 'button', className: 'mg-icon mg-bar-btn',
               'aria-label': open ? t('barCollapse') : t('barExpand'),
@@ -920,6 +927,8 @@ window.__ModuleLoader__.load({
               }, icon('pencil', { size: 13 })) : null
             ),
             body,
+            builtin ? h('div', { className: 'mg-note', style: { marginTop: 4, marginLeft: 25 } },
+              t('builtinMeta', { phase: builtin.phase, round: builtin.roundsStarted, max: builtin.maxGoalRounds })) : null,
             main && main.note ? h('div', { className: 'mg-note', style: { marginTop: 4, marginLeft: 25 } }, main.note) : null
           );
         };

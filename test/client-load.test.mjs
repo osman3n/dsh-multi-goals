@@ -571,6 +571,88 @@ test('an empty board lets the user set the main goal from the UI', async () => {
   }
 });
 
+test('with the built-in goal the main row shows its phase and rounds, and the plugin run buttons hide', async () => {
+  let definition;
+  const win = { __ModuleLoader__: { load(def) { definition = def; } } };
+  // eslint-disable-next-line no-new-func
+  new Function('window', 'document', 'setInterval', 'clearInterval', 'console', source)(
+    win,
+    { visibilityState: 'hidden' },
+    setInterval,
+    clearInterval,
+    console
+  );
+
+  const mini = createMiniReact();
+  const plugin = definition.factory((name) => {
+    if (name === 'react') return mini.React;
+    throw new Error(`unexpected module request: ${name}`);
+  });
+
+  const registrations = [];
+  const builtin = {
+    id: 'goal-native-1', revision: 3, objective: 'Ship the built-in goal', phase: 'active',
+    activation: 'armed', roundsStarted: 2, maxGoalRounds: 50
+  };
+  const current = {
+    ...testView,
+    sessionId: 'session-native',
+    hasSet: true,
+    mainGoal: { ...testView.mainGoal, text: 'Ship the built-in goal', builtin },
+    builtin,
+    builtinAvailable: true
+  };
+  const slots = {
+    inject(name, register) {
+      assert.equal(name, 'conversation.input.dock');
+      const dispose = register();
+      return typeof dispose === 'function' ? dispose : () => {};
+    },
+    register(entry, component) {
+      registrations.push({ entry, component });
+      return () => {};
+    }
+  };
+  const locale = { register() {}, bind() { return () => undefined; } };
+  const remoteApi = {
+    async view(payload) {
+      return { ok: true, value: { ...current, sessionId: payload.sessionId } };
+    }
+  };
+  const ctx = {
+    slots,
+    remote: { async $mount() {} },
+    get(key) {
+      if (key === 'slots') return slots;
+      if (key === 'locale') return locale;
+      if (key === 'remote.multiGoals') return remoteApi;
+      return undefined;
+    },
+    effect(fn) { return fn(); }
+  };
+
+  plugin.apply(ctx);
+  const Dock = registrations[0].component;
+  try {
+    mini.mount(Dock, { sessionId: 'session-native', keyboard: { state: {} } });
+    await tick();
+    const bar = byClass(mini.inst.lastTree, 'mg-bar')[0];
+    assert.ok(bar, 'the closed bar should render for a built-in goal');
+    assert.equal(byClass(mini.inst.lastTree, 'mg-run-btn').length, 0, 'DSH drives the rounds, so no plugin run buttons appear');
+
+    byClass(mini.inst.lastTree, 'mg-bar-main')[0].props.onClick();
+    await tick();
+    const panel = byClass(mini.inst.lastTree, 'mg-panel')[0];
+    assert.ok(panel, 'the board opens');
+    const panelText = text(panel);
+    assert.match(panelText, /Ship the built-in goal/);
+    assert.match(panelText, /Built-in goal \(active\) · 2\/50 rounds/);
+    assert.equal(byClass(mini.inst.lastTree, 'mg-run-btn').length, 0, 'no run buttons inside the panel either');
+  } finally {
+    mini.unmount();
+  }
+});
+
 test('the bar keeps the built-in goal-bar width formula and clean icon styling', () => {
   // Same responsive cap as the built-in GoalBar: the dock width minus side
   // clearance and composer insets, capped to the composer card max width.
