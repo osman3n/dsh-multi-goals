@@ -46,5 +46,13 @@
     "plugin",
     "goals"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/osman3n/dsh-multi-goals.git"
+  },
+  "homepage": "https://github.com/osman3n/dsh-multi-goals#readme",
+  "bugs": {
+    "url": "https://github.com/osman3n/dsh-multi-goals/issues"
+  },
   "license": "MIT"
 }

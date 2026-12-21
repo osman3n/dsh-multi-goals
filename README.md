@@ -95,17 +95,19 @@ its own stored main goal and its own round button.
 
 ## Install
 
-Build from this folder (no build step, no runtime dependencies) and install the
-bundle with the DSH plugin manager:
+No build step and no runtime dependencies. Install the bundle straight from
+GitHub with DSH's plugin CLI (it forwards to pnpm inside the profile):
 
 ```powershell
-dsh plugin install "C:\Users\osman_lam\Projects\Basic\dsh-multi-goals"
+dsh plugin add github:osman3n/dsh-multi-goals
 ```
 
-or use the `plugin_manager` tool with action `install_bundle` and this folder as
-the target. Then reload the browser page. The bar appears above the composer in
-every conversation (including a fresh one). The bundle is also listed as
-**Multi-goals** in the plugin list.
+or use the `plugin_manager` tool with action `install_bundle` and
+`github:osman3n/dsh-multi-goals` as the target. For a local checkout, install
+from that folder instead (as a local link). Then reload the browser page. The
+bar stays hidden until the board has a goal, a pending proposal or a run (see
+above), and it reappears as soon as there is something on the board. The bundle
+is also listed as **Multi-goals** in the plugin list.
 
 > The plugin ships its own host service and client module. It does not import
 > DSH-internal packages at runtime, so a linked development checkout works.
