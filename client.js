@@ -1403,18 +1403,22 @@ window.__ModuleLoader__.load({
         const Dock = createDock({ api, t, openTimeline });
         // One composer row, not three: this entry renders the side-goal bar
         // and folds the built-in goal bar and the timeline task strip into it.
-        // Entries registered here shadow shipped entries with the same slot
-        // id (plugin entries always rank below shipped ones), so the two
-        // shadow entries render nothing; their content is in Dock.
+        // A list slot keeps entries of the same id in one cell, and the cell's
+        // lowest priority renders (default 0 for both shipped and ours). So
+        // the two shadow entries pass priority -1 to win their cells (registering
+        // at 0 would throw "already has an entry with id ..."), and they
+        // render nothing; their content is in Dock.
         const Hidden = () => null;
         const entries = [
           { id: ENTRY_ID, order: 20, component: Dock },
-          { id: 'goal', order: 10, component: Hidden },
-          { id: 'timeline', order: 20, component: Hidden }
+          { id: 'goal', order: 10, priority: -1, component: Hidden },
+          { id: 'timeline', order: 20, priority: -1, component: Hidden }
         ];
         for (const entry of entries) {
           try {
-            const dispose = slots.inject(SLOT, () => slots.register({ name: SLOT, id: entry.id, order: entry.order, locale: LOCALE_NS }, entry.component));
+            const options = { name: SLOT, id: entry.id, order: entry.order, locale: LOCALE_NS };
+            if (entry.priority !== undefined) options.priority = entry.priority;
+            const dispose = slots.inject(SLOT, () => slots.register(options, entry.component));
             if (typeof dispose === 'function' && typeof ctx.effect === 'function') {
               ctx.effect(() => dispose);
             }

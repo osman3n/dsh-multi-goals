@@ -317,6 +317,11 @@ test('client bundle loads, registers the dock entry, and renders a view snapshot
   assert.equal(registrations[1].entry.order, 10);
   assert.equal(registrations[2].entry.name, 'conversation.input.dock');
   assert.equal(registrations[2].entry.order, 20);
+  // The shipped goal/timeline dock entries sit at priority 0; a same-id entry
+  // only renders instead of them when its priority is lower.
+  assert.equal(registrations[0].entry.priority, undefined);
+  assert.equal(registrations[1].entry.priority, -1, 'the goal bar shadow wins its cell');
+  assert.equal(registrations[2].entry.priority, -1, 'the timeline shadow wins its cell');
   assert.equal(registrations[1].component({}), null, 'the built-in goal bar slot is emptied');
   assert.equal(registrations[2].component({}), null, 'the timeline strip slot is emptied');
   assert.deepEqual(localeRegistrations.map((r) => [r[0], r[1]]), [['multi-goals', 'en'], ['multi-goals', 'zh']]);
