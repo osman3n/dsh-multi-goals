@@ -17,7 +17,7 @@ its own stored main goal and its own round button.
 - **One compact bar above the composer** — styled like the built-in goal bar.
   Like DSH's own goal bar, it is **only there when a goal is in play**: an
   empty board (no DSH goal, no side goals, no pending proposal, no run)
-  renders nothing at all. Create a goal with
+  renders nothing at all — and neither does a session without a timeline. Create a goal with
   `/goal <objective>`, `/goal side add <title>`, the agent's tools, or accept a
   proposal in the bar — from then on the bar is visible. If the last goal,
   proposal and run are cleared, the bar disappears again. It reads
@@ -30,6 +30,21 @@ its own stored main goal and its own round button.
   responsive size as the built-in goal bar: 36 px tall, centered, as wide as
   the composer card and narrower on small windows, with long text truncated
   by an ellipsis so the row never wraps or grows.
+- **One row, not three** — while the plugin is enabled, DSH's own goal row and
+  its timeline task row are folded into this one bar (their entries are
+  shadowed, so the composer no longer shows separate goal, timeline and
+  multi-goal rows). The bar now also carries:
+  - the **timeline task strip** when the session has a timeline: a thin
+    progress track and percent, measured the way the timeline panel measures
+    its tree (non-retired leaves, `timeShare` weights, `100.00%` only when
+    done, and the same active / blocked / paused / done colors). Clicking the
+    strip opens the timeline panel.
+  - the built-in **main-goal controls**: pencil (opens the board at the main
+    goal editor), trash (clear — asks `Clear the main goal?` with **Keep** /
+    **Clear** right in the row; side goals and the timeline are untouched),
+    and pause / resume (pause stops the built-in goal in place; resume re-arms
+    a paused, blocked or inactive goal, or starts a fresh built-in goal from a
+    done one). A done main goal shows no pause button.
 - **Main goal** — DSH's built-in goal. `/goal <objective>` creates it,
   `/goal edit <objective>` changes it, `get_goal` / `update_goal` are the
   model's tools for it. The board is a second window on the same goal: the
@@ -37,7 +52,7 @@ its own stored main goal and its own round button.
   fresh built-in goal with the same objective), and the row shows its phase,
   activation and built-in round count (`Built-in goal (active) · 2/50 rounds`).
   When DSH's goal is paused or blocked, the board says so; resuming via
-  `/goal resume`, the built-in goal bar, or the board re-arms the same goal.
+  `/goal resume`, the row's pause/resume button, or the board re-arms the same goal.
   The plugin's agent tools cannot complete or rewrite the main goal.
 - **Side goals** — concrete pieces of work in a list, each with:
   - **status**: pending, in progress, done, blocked,
@@ -210,7 +225,7 @@ Optional keys in the bundle's config (`cordis.patch.yml` / plugin settings):
 
 ```
 node --check index.js client.js           # syntax
-npm test                                  # node:test unit tests (40 tests)
+npm test                                  # node:test unit tests (46 tests)
 ```
 
 Source layout:

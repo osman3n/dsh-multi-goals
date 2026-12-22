@@ -244,6 +244,66 @@ test('board controls drive the built-in goal (create, edit, pause, complete, reo
   assert.equal(h.goals.get(other).objective, 'Fresh goal');
 });
 
+test('the main-goal row controls pause, resume and clear the built-in goal', () => {
+  const h = harness();
+  let view = h.service.setMain(h.id, { text: 'Ship QA' });
+  view = h.service.addGoal(h.id, { title: 'Side A' });
+  const firstId = h.goals.get(h.agent).id;
+
+  // Pause stops the same goal; it is not marked done and side goals stay.
+  view = h.service.pauseNativeMain(h.id);
+  assert.equal(view.mainGoal.status, 'paused');
+  assert.equal(view.builtin.phase, 'paused');
+  assert.equal(view.builtin.activation, 'disarmed');
+  assert.equal(h.goals.get(h.agent).id, firstId);
+  assert.equal(view.counts.total, 1);
+  assert.equal(h.goals.calls.filter((c) => c.op === 'pause').length, 1);
+
+  // Pausing an already paused goal is a no-op.
+  h.service.pauseNativeMain(h.id);
+  assert.equal(h.goals.calls.filter((c) => c.op === 'pause').length, 1);
+
+  // Resume re-arms the same goal; resuming an armed goal is a no-op.
+  view = h.service.resumeNativeMain(h.id);
+  assert.equal(view.mainGoal.status, 'active');
+  assert.equal(view.builtin.activation, 'armed');
+  assert.equal(h.goals.get(h.agent).id, firstId);
+  h.service.resumeNativeMain(h.id);
+  assert.equal(h.goals.calls.filter((c) => c.op === 'resume').length, 1);
+
+  // Clear removes only the built-in goal.
+  view = h.service.clearNativeMain(h.id);
+  assert.equal(view.mainGoal, null);
+  assert.equal(view.builtin, null);
+  assert.equal(view.counts.total, 1);
+  assert.equal(view.goals[0].title, 'Side A');
+  assert.equal(h.goals.get(h.agent), undefined);
+
+  // Nothing to pause/resume/clear: readable errors, no stray calls.
+  assert.throws(() => h.service.pauseNativeMain(h.id), /There is no main goal yet/);
+  assert.throws(() => h.service.resumeNativeMain(h.id), /There is no main goal yet/);
+  assert.throws(() => h.service.clearNativeMain(h.id), /There is no main goal yet/);
+
+  // A done goal cannot be paused, and resume starts a fresh one.
+  h.service.setMain(h.id, { text: 'Ship QA again' });
+  h.service.setStatus(h.id, { goalId: 'main', status: 'done' });
+  assert.throws(() => h.service.pauseNativeMain(h.id), /already done/);
+  view = h.service.resumeNativeMain(h.id);
+  assert.equal(view.mainGoal.status, 'active');
+  assert.notEqual(h.goals.get(h.agent).id, firstId);
+  assert.equal(view.counts.total, 1, 'side goals survive the main-goal reopen');
+});
+
+test('a host whose goal service cannot pause still keeps the rest of the bridge', () => {
+  const goals = fakeNativeGoals();
+  delete goals.pause;
+  const h = harness({ native: goals });
+  h.service.setMain(h.id, { text: 'Ship QA' });
+  assert.throws(() => h.service.pauseNativeMain(h.id), /does not support pausing/);
+  const view = h.service.resumeNativeMain(h.id);
+  assert.equal(view.mainGoal.status, 'active');
+});
+
 test('agent tools work with the native main goal', async () => {
   const h = harness();
   h.goals.create(h.agent, { objective: 'Ship the native goal' });

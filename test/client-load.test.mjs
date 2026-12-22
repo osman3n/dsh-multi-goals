@@ -307,14 +307,21 @@ test('client bundle loads, registers the dock entry, and renders a view snapshot
 
   plugin.apply(ctx);
 
-  assert.equal(registrations.length, 1);
+  // One row: our own dock entry, plus empty shadow entries for the built-in
+  // goal bar and the timeline strip, which are folded into the row.
+  assert.deepEqual(registrations.map((r) => r.entry.id), ['multi-goals', 'goal', 'timeline']);
   assert.equal(registrations[0].entry.name, 'conversation.input.dock');
-  assert.equal(registrations[0].entry.id, 'multi-goals');
   assert.equal(registrations[0].entry.order, 20);
   assert.equal(registrations[0].entry.locale, 'multi-goals');
+  assert.equal(registrations[1].entry.name, 'conversation.input.dock');
+  assert.equal(registrations[1].entry.order, 10);
+  assert.equal(registrations[2].entry.name, 'conversation.input.dock');
+  assert.equal(registrations[2].entry.order, 20);
+  assert.equal(registrations[1].component({}), null, 'the built-in goal bar slot is emptied');
+  assert.equal(registrations[2].component({}), null, 'the timeline strip slot is emptied');
   assert.deepEqual(localeRegistrations.map((r) => [r[0], r[1]]), [['multi-goals', 'en'], ['multi-goals', 'zh']]);
 
-  const Dock = registrations[0].component;
+  const Dock = registrations.find((r) => r.entry.id === 'multi-goals').component;
 
   try {
   // No session yet (hero composer): the hook rules still ran, output is null.
@@ -343,10 +350,10 @@ test('client bundle loads, registers the dock entry, and renders a view snapshot
   assert.ok(viewCalls.length >= 1);
   assert.equal(viewCalls[0].sessionId, 'session-client-test');
 
-  // Lazy remote mount: exactly one contribution with the 16 mirrored descriptors.
+  // Lazy remote mount: exactly one contribution with the 19 mirrored descriptors.
   assert.equal(mounts.length, 1);
   assert.equal(mounts[0].package, '@osman3n/dsh-multi-goals');
-  assert.equal(mounts[0].descriptors.length, 16);
+  assert.equal(mounts[0].descriptors.length, 19);
   for (const descriptor of mounts[0].descriptors) {
     assert.equal(descriptor.service, 'multiGoals');
     assert.equal(descriptor.namespace, 'multiGoals');
@@ -522,7 +529,7 @@ test('an empty board renders nothing; once a goal exists the board can add a mai
   };
 
   plugin.apply(ctx);
-  const Dock = registrations[0].component;
+  const Dock = registrations.find((r) => r.entry.id === 'multi-goals').component;
   const findNode = (tree, type, wantedText) => {
     let found = null;
     walk(tree, (node) => {
@@ -652,7 +659,7 @@ test('a pending proposal keeps the bar visible so the user can confirm it', asyn
   };
 
   plugin.apply(ctx);
-  const Dock = registrations[0].component;
+  const Dock = registrations.find((r) => r.entry.id === 'multi-goals').component;
   try {
     mini.mount(Dock, { sessionId: 'session-proposal', keyboard: { state: {} } });
     await tick();
@@ -729,7 +736,7 @@ test('with the built-in goal the main row shows its phase and rounds, and the pl
   };
 
   plugin.apply(ctx);
-  const Dock = registrations[0].component;
+  const Dock = registrations.find((r) => r.entry.id === 'multi-goals').component;
   try {
     mini.mount(Dock, { sessionId: 'session-native', keyboard: { state: {} } });
     await tick();
@@ -745,6 +752,363 @@ test('with the built-in goal the main row shows its phase and rounds, and the pl
     assert.match(panelText, /Ship the built-in goal/);
     assert.match(panelText, /Built-in goal \(active\) · 2\/50 rounds/);
     assert.equal(byClass(mini.inst.lastTree, 'mg-run-btn').length, 0, 'no run buttons inside the panel either');
+  } finally {
+    mini.unmount();
+  }
+});
+
+// ---------------------------------------------------------------------------
+// One composer row: the built-in goal bar and the timeline strip fold in.
+// ---------------------------------------------------------------------------
+
+const emptyView = {
+  ...testView,
+  hasSet: false,
+  setId: null,
+  revision: 0,
+  mainGoal: null,
+  goals: [],
+  counts: { total: 0, pending: 0, in_progress: 0, done: 0, blocked: 0 },
+  complete: false,
+  proposal: null,
+  run: { active: false, inFlight: false, round: 0, maxRounds: 256, lastMessage: null, currentGoalTitle: null },
+  builtin: null,
+  builtinAvailable: true
+};
+
+function makeNativeView(phase, activation) {
+  const builtin = {
+    id: 'goal-native-1', revision: 3, objective: 'Ship the built-in goal', phase, activation,
+    roundsStarted: 2, maxGoalRounds: 50
+  };
+  const status = phase === 'complete' ? 'done' : phase === 'paused' ? 'paused' : phase === 'blocked' ? 'blocked' : 'active';
+  return {
+    ...emptyView,
+    hasSet: true,
+    setId: 'set-native',
+    revision: 3,
+    builtin,
+    mainGoal: { ...testView.mainGoal, text: 'Ship the built-in goal', status, builtin }
+  };
+}
+
+function makeDockHarness(getView, options = {}) {
+  let definition;
+  const win = { __ModuleLoader__: { load(def) { definition = def; } } };
+  // eslint-disable-next-line no-new-func
+  new Function('window', 'document', 'setInterval', 'clearInterval', 'console', source)(
+    win,
+    { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} },
+    setInterval,
+    clearInterval,
+    console
+  );
+  const mini = createMiniReact();
+  const plugin = definition.factory((name) => {
+    if (name === 'react') return mini.React;
+    throw new Error(`unexpected module request: ${name}`);
+  });
+  const registrations = [];
+  const calls = [];
+  const slots = {
+    inject(name, register) {
+      assert.equal(name, 'conversation.input.dock');
+      const dispose = register();
+      return typeof dispose === 'function' ? dispose : () => {};
+    },
+    register(entry, component) {
+      registrations.push({ entry, component });
+      return () => {};
+    }
+  };
+  const locale = { register() {}, bind() { return () => undefined; } };
+  const names = [
+    'view', 'setScope', 'addGoal', 'editGoal', 'setStatus', 'moveGoal', 'setMode', 'setMain',
+    'removeGoal', 'clear', 'confirmProposal', 'dismissProposal', 'startRun', 'stopRun',
+    'pauseRun', 'resumeRun', 'pauseMain', 'resumeMain', 'clearMain'
+  ];
+  const remoteApi = {};
+  for (const method of names) {
+    remoteApi[method] = async (payload) => {
+      if (method !== 'view') calls.push([method, payload]);
+      const next = method === 'view' ? undefined : (options.onCall ? options.onCall(method, payload) : undefined);
+      const value = next === undefined ? getView() : next;
+      return { ok: true, value: { ...value, sessionId: payload.sessionId } };
+    };
+  }
+  const ctx = {
+    slots,
+    remote: { async $mount() {} },
+    get(key) {
+      if (key === 'slots') return slots;
+      if (key === 'locale') return locale;
+      if (key === 'remote.multiGoals') return remoteApi;
+      if (key === 'sidebarRight') return options.sidebar;
+      return undefined;
+    },
+    effect(fn) { return fn(); }
+  };
+  plugin.apply(ctx);
+  return {
+    mini,
+    registrations,
+    calls,
+    Dock: registrations.find((r) => r.entry.id === 'multi-goals').component
+  };
+}
+
+function findButton(tree, ariaLabel) {
+  let found = null;
+  walk(tree, (node) => {
+    if (!found && node.type === 'button' && node.props && node.props['aria-label'] === ariaLabel) found = node;
+  });
+  return found || undefined;
+}
+
+function findButtonText(tree, wanted) {
+  let found = null;
+  walk(tree, (node) => {
+    if (!found && node.type === 'button' && text(node) === wanted) found = node;
+  });
+  return found || undefined;
+}
+
+test('a timeline tree folds into the row with native progress and opens the timeline panel', async () => {
+  const timeline = { activeTreeId: 'tree-1', trees: [{ id: 'tree-1', title: 'EMIRA chat row menu verification', tasks: [] }] };
+  const sidebar = { calls: [], openTabIn(sessionId, tab) { this.calls.push([sessionId, tab]); } };
+  const harness = makeDockHarness(() => emptyView, { sidebar });
+  const { mini } = harness;
+  const props = () => ({
+    sessionId: 'session-timeline',
+    keyboard: { state: {} },
+    useProjection: (name) => (name === 'timeline' ? timeline : undefined)
+  });
+
+  try {
+    mini.mount(harness.Dock, props());
+    await tick();
+    assert.ok(mini.inst.lastTree, 'a timeline with tasks keeps the row visible without any goals');
+    let tree = mini.inst.lastTree;
+    assert.equal(text(byClass(tree, 'mg-bar-label')[0]), 'Timeline');
+    assert.match(text(tree), /EMIRA chat row menu verification/);
+    const strip = byClass(tree, 'mg-tl')[0];
+    assert.ok(strip, 'the timeline strip is part of the one row');
+    assert.equal(strip.type, 'button');
+    assert.match(strip.props['aria-label'], /EMIRA chat row menu verification/);
+    assert.match(strip.props['aria-label'], /0\.00% done/);
+    assert.equal(strip.props['data-clickable'], 'true');
+    assert.equal(byClass(tree, 'mg-tl-fill')[0].props.style.width, '0.00%');
+    assert.match(text(strip), /0\.00%/);
+    // No goal => none of the goal row controls.
+    assert.equal(findButton(tree, 'Clear main goal'), undefined);
+    strip.props.onClick();
+    assert.deepEqual(harness.registrations.map((r) => r.entry.id), ['multi-goals', 'goal', 'timeline']);
+    assert.deepEqual(sidebar.calls, [['session-timeline', 'timeline']], 'the strip opens the timeline tab in the right sidebar');
+    assert.deepEqual(harness.calls, [], 'opening the timeline panel is not a goals action');
+
+    // Native measurement: siblings split by timeShare; a parent with children
+    // measures its children, not its own `done` field.
+    timeline.trees[0].tasks = [
+      { id: 'r', parent: null, status: 'active', timeShare: 1 },
+      { id: 'a', parent: 'r', status: 'active', timeShare: 3 },
+      { id: 'a1', parent: 'a', status: 'done' },
+      { id: 'a2', parent: 'a', status: 'active', done: [1, 4] },
+      { id: 'a3', parent: 'a', status: 'done' },
+      { id: 'b', parent: 'r', status: 'done', timeShare: 1 }
+    ];
+    mini.update(props());
+    await tick();
+    tree = mini.inst.lastTree;
+    // a = (1 + 0.25 + 1) / 3 = 0.75; r = (3 * 0.75 + 1 * 1) / 4 = 0.8125.
+    assert.equal(byClass(tree, 'mg-tl-fill')[0].props.style.width, '81.25%');
+    assert.match(byClass(tree, 'mg-tl')[0].props['aria-label'], /81\.25% done/);
+    assert.equal(byClass(tree, 'mg-tl')[0].props['data-status'], 'active');
+
+    // Retired tasks do not count.
+    timeline.trees[0].tasks.push({ id: 'gone', parent: 'r', status: 'retired', timeShare: 99 });
+    mini.update(props());
+    await tick();
+    assert.equal(byClass(mini.inst.lastTree, 'mg-tl-fill')[0].props.style.width, '81.25%');
+
+    // Status rolls up: blocked / paused / all done.
+    timeline.trees[0].tasks.find((task) => task.id === 'a2').status = 'blocked';
+    mini.update(props());
+    await tick();
+    assert.equal(byClass(mini.inst.lastTree, 'mg-tl')[0].props['data-status'], 'blocked');
+    timeline.trees[0].tasks.find((task) => task.id === 'a2').status = 'paused';
+    mini.update(props());
+    await tick();
+    assert.equal(byClass(mini.inst.lastTree, 'mg-tl')[0].props['data-status'], 'paused');
+    timeline.trees[0].tasks.find((task) => task.id === 'a2').status = 'done';
+    timeline.trees[0].tasks.find((task) => task.id === 'a2').done = [4, 4];
+    mini.update(props());
+    await tick();
+    tree = mini.inst.lastTree;
+    assert.equal(byClass(tree, 'mg-tl')[0].props['data-status'], 'done');
+    assert.equal(byClass(tree, 'mg-tl-fill')[0].props.style.width, '100.00%');
+
+    // No active tree, no goals: the row disappears again.
+    timeline.activeTreeId = null;
+    mini.update(props());
+    await tick();
+    assert.equal(mini.inst.lastTree, null);
+  } finally {
+    mini.unmount();
+  }
+});
+
+test('a built-in goal and a timeline tree share the row; the strip survives the goal', async () => {
+  let current = makeNativeView('active', 'armed');
+  const timeline = { activeTreeId: 'tree-1', trees: [{ id: 'tree-1', title: 'Timeline of the build', tasks: [
+    { id: 'a', parent: null, status: 'done' },
+    { id: 'b', parent: null, status: 'active', done: [2, 4] }
+  ] }] };
+  const harness = makeDockHarness(() => current, {
+    sidebar: { calls: [], openTabIn(sessionId, tab) { this.calls.push([sessionId, tab]); } },
+    onCall(method) {
+      if (method === 'clearMain') { current = { ...emptyView }; return current; }
+      return undefined;
+    }
+  });
+  const { mini } = harness;
+  const props = {
+    sessionId: 'session-both',
+    keyboard: { state: {} },
+    useProjection: (name) => (name === 'timeline' ? timeline : undefined)
+  };
+  try {
+    mini.mount(harness.Dock, props);
+    await tick();
+    let tree = mini.inst.lastTree;
+    assert.equal(text(byClass(tree, 'mg-bar-label')[0]), 'Ongoing goal');
+    assert.equal(byClass(tree, 'mg-bar').length, 1, 'one row, not three');
+    assert.equal(byClass(tree, 'mg-tl').length, 1);
+    const barChildren = byClass(tree, 'mg-bar')[0].children;
+    assert.equal(barChildren[0].props.className, 'mg-bar-main');
+    assert.equal(barChildren[1].props.className, 'mg-tl');
+    assert.equal(barChildren[2].props.className, 'mg-bar-meta');
+    // a is done, b is 50% => (1 + 0.5) / 2 = 75%.
+    assert.equal(byClass(tree, 'mg-tl-fill')[0].props.style.width, '75.00%');
+    assert.ok(findButton(tree, 'Pause main goal'), 'goal controls stay in the row');
+    assert.ok(findButton(tree, 'Clear main goal'));
+    byClass(tree, 'mg-tl')[0].props.onClick();
+    assert.deepEqual(harness.calls, [], 'no remote call: the strip opens the timeline panel');
+    // Clear the goal: the timeline strip alone keeps the row alive.
+    findButton(mini.inst.lastTree, 'Clear main goal').props.onClick();
+    await tick();
+    findButtonText(mini.inst.lastTree, 'Clear').props.onClick();
+    await tick();
+    tree = mini.inst.lastTree;
+    assert.ok(tree, 'the row stays while the timeline has tasks');
+    assert.equal(text(byClass(tree, 'mg-bar-label')[0]), 'Timeline');
+    assert.equal(byClass(tree, 'mg-tl').length, 1);
+    assert.equal(findButton(tree, 'Clear main goal'), undefined);
+  } finally {
+    mini.unmount();
+  }
+});
+
+test('the built-in goal row offers edit, pause/resume and a two-step clear', async () => {
+  let current = makeNativeView('active', 'armed');
+  const harness = makeDockHarness(() => current, {
+    onCall(method) {
+      if (method === 'pauseMain') { current = makeNativeView('paused', 'paused'); return current; }
+      if (method === 'resumeMain') { current = makeNativeView('active', 'armed'); return current; }
+      if (method === 'clearMain') { current = { ...emptyView }; return current; }
+      return undefined;
+    }
+  });
+  const { mini } = harness;
+  try {
+    mini.mount(harness.Dock, { sessionId: 'session-native', keyboard: { state: {} } });
+    await tick();
+    let tree = mini.inst.lastTree;
+    assert.equal(text(byClass(tree, 'mg-bar-label')[0]), 'Ongoing goal');
+    assert.ok(findButton(tree, 'Edit main goal'));
+    assert.ok(findButton(tree, 'Pause main goal'));
+    assert.equal(findButton(tree, 'Resume main goal'), undefined);
+
+    // Pause => the row shows the paused state and offers resume.
+    findButton(tree, 'Pause main goal').props.onClick();
+    await tick();
+    assert.deepEqual(harness.calls.map((c) => c[0]), ['pauseMain']);
+    tree = mini.inst.lastTree;
+    assert.equal(text(byClass(tree, 'mg-bar-label')[0]), 'Paused goal');
+    assert.ok(findButton(tree, 'Resume main goal'));
+    assert.equal(findButton(tree, 'Pause main goal'), undefined);
+
+    // Resume => back to armed/active.
+    findButton(tree, 'Resume main goal').props.onClick();
+    await tick();
+    assert.deepEqual(harness.calls.map((c) => c[0]), ['pauseMain', 'resumeMain']);
+    tree = mini.inst.lastTree;
+    assert.equal(text(byClass(tree, 'mg-bar-label')[0]), 'Ongoing goal');
+    assert.ok(findButton(tree, 'Pause main goal'));
+
+    // Edit => the panel opens with the main goal editor focused on it.
+    findButton(tree, 'Edit main goal').props.onClick();
+    await tick();
+    tree = mini.inst.lastTree;
+    assert.equal(byClass(tree, 'mg-panel').length, 1, 'the pencil opens the existing board panel');
+    const editor = byClass(tree, 'mg-textarea')[0];
+    assert.ok(editor, 'the main goal editor is open');
+    assert.equal(editor.props.value, 'Ship the built-in goal');
+    assert.match(text(byClass(tree, 'mg-panel')[0]), /Built-in goal \(active\) · 2\/50 rounds/);
+    findButton(tree, 'Cancel').props.onClick();
+    await tick();
+    byClass(mini.inst.lastTree, 'mg-bar-main')[0].props.onClick();
+    await tick();
+    tree = mini.inst.lastTree;
+    assert.equal(byClass(tree, 'mg-panel').length, 0);
+
+    // Clear asks first, in the row; Keep changes nothing.
+    findButton(tree, 'Clear main goal').props.onClick();
+    await tick();
+    tree = mini.inst.lastTree;
+    assert.deepEqual(harness.calls.map((c) => c[0]), ['pauseMain', 'resumeMain'], 'asking never calls the host');
+    const confirm = byClass(tree, 'mg-bar-confirm')[0];
+    assert.ok(confirm, 'a confirmation replaces the row controls');
+    assert.match(text(confirm), /Clear the main goal\?/);
+    assert.equal(findButton(tree, 'Edit main goal'), undefined);
+    findButtonText(tree, 'Keep').props.onClick();
+    await tick();
+    tree = mini.inst.lastTree;
+    assert.equal(byClass(tree, 'mg-bar-confirm').length, 0);
+    assert.ok(findButton(tree, 'Edit main goal'));
+    assert.deepEqual(harness.calls.map((c) => c[0]), ['pauseMain', 'resumeMain']);
+
+    // Clear again, confirm => one clearMain call and the row is gone.
+    findButton(tree, 'Clear main goal').props.onClick();
+    await tick();
+    findButtonText(mini.inst.lastTree, 'Clear').props.onClick();
+    await tick();
+    assert.deepEqual(harness.calls.map((c) => c[0]), ['pauseMain', 'resumeMain', 'clearMain']);
+    assert.equal(mini.inst.lastTree, null, 'an empty board after clearing hides the row');
+  } finally {
+    mini.unmount();
+  }
+});
+
+test('a done built-in goal has no pause/resume control; a disarmed one offers resume', async () => {
+  let current = makeNativeView('complete', 'armed');
+  const harness = makeDockHarness(() => current, {});
+  const { mini } = harness;
+  try {
+    mini.mount(harness.Dock, { sessionId: 'session-done', keyboard: { state: {} } });
+    await tick();
+    let tree = mini.inst.lastTree;
+    assert.equal(text(byClass(tree, 'mg-bar-label')[0]), 'Goal achieved');
+    assert.ok(findButton(tree, 'Edit main goal'));
+    assert.ok(findButton(tree, 'Clear main goal'));
+    assert.equal(findButton(tree, 'Pause main goal'), undefined);
+    assert.equal(findButton(tree, 'Resume main goal'), undefined);
+
+    current = makeNativeView('active', 'disarmed');
+    await tick(1300);
+    tree = mini.inst.lastTree;
+    assert.equal(text(byClass(tree, 'mg-bar-label')[0]), 'Inactive goal');
+    assert.ok(findButton(tree, 'Resume main goal'), 'a disarmed goal can be resumed');
+    assert.equal(findButton(tree, 'Pause main goal'), undefined);
   } finally {
     mini.unmount();
   }

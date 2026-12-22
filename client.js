@@ -37,7 +37,7 @@ window.__ModuleLoader__.load({
     const REMOTE_METHODS = [
       'view', 'setScope', 'addGoal', 'editGoal', 'setStatus', 'moveGoal', 'setMode', 'setMain',
       'removeGoal', 'clear', 'confirmProposal', 'dismissProposal', 'startRun', 'stopRun',
-      'pauseRun', 'resumeRun'
+      'pauseRun', 'resumeRun', 'pauseMain', 'resumeMain', 'clearMain'
     ];
     const PACKAGE_NAME = '@osman3n/dsh-multi-goals';
     const CONTRIBUTION = {
@@ -69,6 +69,19 @@ window.__ModuleLoader__.load({
       barActive: 'Ongoing goal',
       barSide: 'Side goals',
       barDone: 'Goal achieved',
+      barPaused: 'Paused goal',
+      barBlocked: 'Blocked goal',
+      barInactive: 'Inactive goal',
+      barTimeline: 'Timeline',
+      timelineSummary: 'Timeline: {title} · {percent}% done',
+      timelineOpen: 'Open timeline: {title} · {percent}% done',
+      timelineOpenHint: 'Open timeline',
+      goalClearMain: 'Clear main goal',
+      goalClearAsk: 'Clear the main goal?',
+      goalKeep: 'Keep',
+      goalClear: 'Clear',
+      goalPauseMain: 'Pause main goal',
+      goalResumeMain: 'Resume main goal',
       builtinMeta: 'Built-in goal ({phase}) · {round}/{max} rounds',
       barToggle: 'Open or close the goals panel',
       barExpand: 'Open goals panel',
@@ -157,6 +170,19 @@ window.__ModuleLoader__.load({
       barActive: '进行中的目标',
       barSide: '支线目标',
       barDone: '目标已达成',
+      barPaused: '已暂停的目标',
+      barBlocked: '受阻的目标',
+      barInactive: '待继续的目标',
+      barTimeline: '时间线',
+      timelineSummary: '时间线：{title} · 已完成 {percent}%',
+      timelineOpen: '打开时间线：{title} · 已完成 {percent}%',
+      timelineOpenHint: '打开时间线',
+      goalClearMain: '清除主目标',
+      goalClearAsk: '清除主目标？',
+      goalKeep: '保留',
+      goalClear: '清除',
+      goalPauseMain: '暂停主目标',
+      goalResumeMain: '继续主目标',
       builtinMeta: '内置目标（{phase}） · 已进行 {round}/{max} 轮',
       barToggle: '打开或关闭目标面板',
       barExpand: '打开目标面板',
@@ -370,6 +396,8 @@ window.__ModuleLoader__.load({
 .mg-btn[data-primary="true"]:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-brand-primary,#2563eb) 88%,#000);}
 .mg-btn[data-ghost="true"]{border-color:transparent;color:var(--dsw-alias-label-secondary,#6e7781);}
 .mg-btn[data-ghost="true"]:hover:not(:disabled){color:var(--dsw-alias-label-primary,#1f2328);}
+.mg-btn[data-danger="true"]{border-color:transparent;background:var(--dsw-alias-state-error-primary,#cf222e);color:#fff;}
+.mg-btn[data-danger="true"]:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-state-error-primary,#cf222e) 88%,#000);}
 .mg-side{padding:8px 0 2px;border-top:var(--dsh-hairline-width,1px) solid var(--dsw-alias-border-l1,#e6e9ee);}
 .mg-goals{display:flex;flex-direction:column;margin:0 -6px;padding:0 0 2px;}
 .mg-goal{display:flex;align-items:flex-start;gap:8px;padding:5px 6px;border-radius:9px;cursor:grab;transition:background .12s ease,box-shadow .12s ease,opacity .12s ease;}
@@ -418,9 +446,24 @@ window.__ModuleLoader__.load({
 .mg-switch-knob{position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s ease;}
 .mg-switch[aria-checked="true"] .mg-switch-track{background:var(--dsw-alias-brand-primary,#2563eb);}
 .mg-switch[aria-checked="true"] .mg-switch-knob{transform:translateX(10px);}
+.mg-tl{display:inline-flex;align-items:center;gap:6px;flex:0 1 150px;min-width:46px;max-width:180px;padding:0;margin:0;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary,#6e7781);font:inherit;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;}
+.mg-tl[data-clickable="true"]{cursor:pointer;padding:3px 4px;margin:-3px -2px;}
+.mg-tl[data-clickable="true"]:hover{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2,rgba(127,127,127,.1)));color:var(--dsw-alias-label-primary,#1f2328);}
+.mg-tl[data-clickable="true"]:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#2563eb);outline-offset:2px;}
+.mg-tl-track{position:relative;flex:1 1 auto;min-width:26px;height:8px;border-radius:8px;overflow:hidden;background:var(--dsw-alias-bg-layer-1,#fff);box-shadow:inset 0 0 0 var(--dsh-hairline-width,1px) var(--dsw-alias-border-l1,#d8dee4);}
+.mg-tl-fill{display:block;height:100%;border-radius:inherit;background:var(--mg-tl-color,var(--dsw-alias-label-secondary,#6e7781));transition:width .32s cubic-bezier(.2,.8,.2,1),background-color .18s ease;}
+.mg-tl[data-status="done"]{--mg-tl-color:var(--dsw-alias-state-success-primary,#1a7f37);}
+.mg-tl[data-status="active"]{--mg-tl-color:var(--dsw-alias-state-business-primary,var(--dsw-alias-link,#2563eb));}
+.mg-tl[data-status="blocked"]{--mg-tl-color:var(--dsw-alias-state-warn-primary,#9a6700);}
+.mg-tl-percent{flex:none;font-size:12px;line-height:16px;color:var(--dsw-alias-label-secondary,#6e7781);}
+.mg-bar-confirm{display:inline-flex;align-items:center;gap:4px;padding-right:2px;}
+.mg-bar-confirm-ask{font-size:12px;line-height:20px;color:var(--dsw-alias-label-primary,#1f2328);white-space:nowrap;}
+.mg-bar-confirm .mg-btn{height:24px;padding:0 8px;}
+.mg-tl[data-clickable="true"]:hover .mg-tl-percent,.mg-tl[data-clickable="true"]:hover{color:var(--dsw-alias-label-primary,#1f2328);}
 @keyframes mg-pulse{0%,100%{opacity:.35}50%{opacity:1}}
 @keyframes mg-in{from{opacity:0;transform:translateY(4px) scale(.99)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.mg-pulse,.mg-panel{animation:none}.mg-icon,.mg-link,.mg-btn,.mg-goal,.mg-check,.mg-switch-track,.mg-switch-knob,.mg-extra,.mg-bar{transition:none}}
+@media (prefers-reduced-motion:reduce){.mg-pulse,.mg-panel{animation:none}.mg-icon,.mg-link,.mg-btn,.mg-goal,.mg-check,.mg-switch-track,.mg-switch-knob,.mg-extra,.mg-bar,.mg-tl-fill{transition:none}}
+@media (max-width:560px){.mg-tl{flex-basis:104px;min-width:42px;}.mg-bar-confirm-ask{display:none;}}
 `;
 
     // ---------------------------------------------------------------------
@@ -475,6 +518,55 @@ window.__ModuleLoader__.load({
       }, label);
     }
 
+    // The timeline row shows its tree's progress, measured the same way the
+    // timeline panel measures it (see dsh-timeline's tasks.ts): only non
+    // retired leaves carry progress, siblings share a group by timeShare, and
+    // a group's status is done when every child is done.
+    function measureTimeline(tasks) {
+      if (!Array.isArray(tasks) || tasks.length === 0) return null;
+      const children = new Map();
+      for (const task of tasks) {
+        if (!task || task.status === 'retired') continue;
+        const list = children.get(task.parent);
+        if (list === undefined) children.set(task.parent, [task]);
+        else list.push(task);
+      }
+      const visit = (id) => {
+        const rows = children.get(id);
+        if (rows === undefined || rows.length === 0) return undefined;
+        const share = (task) => (Number.isFinite(task.timeShare) && task.timeShare > 0 ? task.timeShare : 1);
+        const largest = Math.max(...rows.map(share));
+        const values = rows.map((task) => {
+          const child = visit(task.id);
+          let progress = 0;
+          if (task.status === 'done') progress = 1;
+          else if (Array.isArray(task.done) && task.done[1] > 0) progress = task.done[0] / task.done[1];
+          return {
+            weight: share(task) / largest,
+            progress: child ? child.progress : progress,
+            status: child ? child.status : task.status
+          };
+        });
+        const states = values.map((item) => item.status);
+        const status = states.every((state) => state === 'done') ? 'done'
+          : states.includes('active') ? 'active'
+          : states.includes('blocked') ? 'blocked'
+          : states.includes('paused') ? 'paused'
+          : 'pending';
+        const total = values.reduce((sum, item) => sum + item.weight, 0);
+        const progress = status === 'done' ? 1
+          : Math.min(0.9999, total > 0 ? values.reduce((sum, item) => sum + item.weight * item.progress, 0) / total : 0);
+        return { progress, status };
+      };
+      return visit(null) || null;
+    }
+
+    function formatProgress(value, decimals = 2) {
+      const ratio = Math.max(0, Math.min(1, Number(value) || 0));
+      const percent = ratio * 100;
+      return Math.min(percent, ratio < 1 ? 100 - 10 ** -decimals : 100).toFixed(decimals);
+    }
+
     const SCOPE_KEY = { session: 'scopeSession', workspace: 'scopeWorkspace', project: 'scopeProject' };
     const SCOPE_HINT_KEY = { session: 'scopeSessionHint', workspace: 'scopeWorkspaceHint', project: 'scopeProjectHint' };
 
@@ -482,10 +574,17 @@ window.__ModuleLoader__.load({
     // The dock component.
     // ---------------------------------------------------------------------
 
-    function createDock({ api, t }) {
+    function createDock({ api, t, openTimeline }) {
       return function MultiGoalsDock(props) {
         const sessionId = typeof props.sessionId === 'string' ? props.sessionId : '';
         const active = sessionId !== '';
+        // The built-in timeline task strip is folded into this row, so read
+        // its projection here. Hosts without the timeline slot pass no
+        // useProjection and simply get the goal-only row.
+        const timelineView = typeof props.useProjection === 'function' ? props.useProjection('timeline') : undefined;
+        const timelineTree = timelineView && Array.isArray(timelineView.trees)
+          ? (timelineView.trees.find((item) => item && item.id === timelineView.activeTreeId) || null)
+          : null;
 
         const [open, setOpen] = React.useState(false);
         const [snap, setSnap] = React.useState({ view: null, error: null, loading: true });
@@ -501,6 +600,7 @@ window.__ModuleLoader__.load({
         const [editNote, setEditNote] = React.useState('');
         const [deleteId, setDeleteId] = React.useState(null);
         const [drag, setDrag] = React.useState(null);
+        const [clearAsk, setClearAsk] = React.useState(false);
 
         const alive = React.useRef(true);
         const seq = React.useRef(0);
@@ -544,6 +644,7 @@ window.__ModuleLoader__.load({
           setEditId(null);
           setDeleteId(null);
           setDrag(null);
+          setClearAsk(false);
           seq.current += 1;
           if (!sessionId) return undefined;
           refresh();
@@ -615,15 +716,23 @@ window.__ModuleLoader__.load({
         const agentMode = !!view && view.priorityMode === 'agent';
         const hasSet = !!view && view.hasSet;
         const busyNow = busy !== null;
+        const timelineMeasure = timelineTree ? measureTimeline(timelineTree.tasks) : null;
+        const timelinePercent = timelineTree ? formatProgress(timelineMeasure ? timelineMeasure.progress : 0) : '';
+        const timelineStatus = timelineMeasure ? timelineMeasure.status : 'pending';
+        const timelineTitle = timelineTree ? (timelineTree.title || t('barTimeline')) : '';
         // Stay out of the composer until the board actually has something on
         // it — a built-in goal, side goals, a pending proposal or a live run —
         // the same way DSH's own goal bar only appears once a goal exists.
         const hasContent = !!main || total > 0
-          || !!(view && (view.proposal || (view.run && view.run.active) || view.builtin));
+          || !!(view && (view.proposal || (view.run && view.run.active) || view.builtin))
+          || !!timelineTree;
 
         React.useEffect(() => {
-          if (!hasContent && open) setOpen(false);
-        }, [hasContent, open]);
+          if (!hasContent) {
+            if (open) setOpen(false);
+            if (clearAsk) setClearAsk(false);
+          }
+        }, [hasContent, open, clearAsk]);
 
         if (!active || !hasContent) return null;
 
@@ -665,6 +774,21 @@ window.__ModuleLoader__.load({
         const toggleMainDone = () => {
           if (!main) return;
           act('setStatus', { goalId: 'main', status: main.status === 'done' ? 'active' : 'done' });
+        };
+
+        const pauseMain = () => { act('pauseMain', {}); };
+        const resumeMain = () => { act('resumeMain', {}); };
+
+        const askClearMain = () => {
+          setClearAsk(true);
+          setActionError(null);
+        };
+
+        const clearMainNow = async () => {
+          if (busyRef.current) return;
+          const ok = await act('clearMain', {});
+          if (alive.current) setClearAsk(false);
+          return ok;
         };
 
         const submitAdd = async (event) => {
@@ -782,17 +906,24 @@ window.__ModuleLoader__.load({
         let barLabel = t('barTitle');
         if (view) {
           if (main && main.status === 'done') barLabel = t('barDone');
-          else if (main) barLabel = t('barActive');
+          else if (main) {
+            barLabel = main.status === 'paused' ? t('barPaused')
+              : main.status === 'blocked' ? t('barBlocked')
+              : (builtin && builtin.activation === 'disarmed') ? t('barInactive')
+              : t('barActive');
+          }
           else if (total > 0) barLabel = t('barSide');
+          else if (timelineTree) barLabel = t('barTimeline');
         }
         const stateLine = view
-          ? (main ? main.text : nextGoal ? nextGoal.title : t('barEmpty'))
+          ? (main ? main.text : nextGoal ? nextGoal.title : timelineTree ? timelineTitle : t('barEmpty'))
           : (snap.error ? t('unavailable') : t('loading'));
 
         const ariaParts = [t('barTitle'), barLabel];
         if (stateLine && stateLine !== barLabel) ariaParts.push(stateLine);
         if (view && view.hasSet && total > 0) ariaParts.push(t('barCountsFull', { done: doneCount, total }));
         if (running) ariaParts.push(run.paused ? t('roundPaused', { round: run.round + 1, max: run.maxRounds }) : t('roundRunning', { round: run.round + 1 }));
+        if (timelineTree) ariaParts.push(t('timelineSummary', { title: timelineTitle, percent: timelinePercent }));
         const ariaLabel = Array.from(new Set(ariaParts)).join(' · ');
 
         // Run controls: the same icon-only play / stop button shown in the bar.
@@ -827,6 +958,58 @@ window.__ModuleLoader__.load({
               onClick: () => { act('startRun', {}); }
             }, icon('play', { size: 11 }));
 
+        // The timeline strip: the one thing the timeline row showed, folded
+        // into this row. Its click target opens the timeline panel, which is
+        // where the full tree and its details live.
+        const timelineOpenTarget = openTimeline && sessionId ? () => {
+          try { openTimeline(sessionId); } catch { /* the panel stays as it is */ }
+        } : null;
+        const timelineBar = timelineTree ? h(timelineOpenTarget ? 'button' : 'span', {
+          ...(timelineOpenTarget ? { type: 'button', onClick: timelineOpenTarget } : {}),
+          className: 'mg-tl',
+          'data-status': timelineStatus,
+          'data-clickable': timelineOpenTarget ? 'true' : undefined,
+          title: timelineTitle,
+          'aria-label': timelineOpenTarget ? t('timelineOpen', { title: timelineTitle, percent: timelinePercent }) : undefined,
+          'aria-hidden': timelineOpenTarget ? undefined : 'true'
+        },
+          h('span', { className: 'mg-tl-track', 'aria-hidden': 'true' },
+            h('span', { className: 'mg-tl-fill', style: { width: timelinePercent + '%' } })
+          ),
+          h('span', { className: 'mg-tl-percent', 'aria-hidden': 'true' }, timelinePercent + '%')
+        ) : null;
+
+        // The built-in goal's own row controls: edit, clear and pause/resume.
+        // Clear asks first, inside the row, because it discards the goal.
+        const canPauseMain = !!(builtin && main && main.status === 'active' && builtin.activation === 'armed');
+        const mainControls = view && builtin && main
+          ? (clearAsk
+              ? h('span', { className: 'mg-bar-confirm', role: 'group', 'aria-label': t('goalClearAsk') },
+                  h('span', { className: 'mg-bar-confirm-ask' }, t('goalClearAsk')),
+                  actionButton(t('goalKeep'), () => { setClearAsk(false); }, { ghost: true, disabled: busyNow }),
+                  actionButton(t('goalClear'), () => { clearMainNow(); }, { danger: true, disabled: busyNow })
+                )
+              : h(React.Fragment, null,
+                  h('button', {
+                    type: 'button', className: 'mg-icon mg-bar-btn', disabled: busyNow,
+                    'aria-label': t('mainEdit'), title: t('mainEdit'),
+                    onClick: () => { setOpen(true); beginMainEdit(); refresh(); }
+                  }, icon('pencil', { size: 14 })),
+                  h('button', {
+                    type: 'button', className: 'mg-icon mg-bar-btn', 'data-danger': 'true', disabled: busyNow,
+                    'aria-label': t('goalClearMain'), title: t('goalClearMain'),
+                    onClick: askClearMain
+                  }, icon('trash', { size: 13 })),
+                  main.status === 'done' ? null : h('button', {
+                    type: 'button', className: 'mg-icon mg-bar-btn', disabled: busyNow,
+                    'aria-label': canPauseMain ? t('goalPauseMain') : t('goalResumeMain'),
+                    title: canPauseMain ? t('goalPauseMain') : t('goalResumeMain'),
+                    onClick: canPauseMain ? pauseMain : resumeMain
+                  }, icon(canPauseMain ? 'pause' : 'play', { size: 12 }))
+                )
+            )
+          : null;
+
         const bar = h('div', { className: 'mg-bar' },
           h('button', {
             type: 'button',
@@ -836,14 +1019,15 @@ window.__ModuleLoader__.load({
             'aria-haspopup': 'dialog',
             'aria-controls': PANEL_ID,
             'aria-label': ariaLabel,
-            title: t('barToggle'),
+            title: actionError || t('barToggle'),
             onClick: toggle
           },
             h('span', { className: 'mg-glyph', 'aria-hidden': 'true' }, icon('goal', { size: 14 })),
             h('span', { className: 'mg-bar-label' }, barLabel),
             h('span', { className: 'mg-bar-objective' }, stateLine)
           ),
-          h('div', { className: 'mg-bar-meta', title: runHint },
+          timelineBar,
+          h('div', { className: 'mg-bar-meta', title: ownDriver ? runHint : undefined },
             running
               ? h('span', { className: 'mg-bar-round', role: 'status', 'aria-live': 'polite' },
                   run.paused ? null : h('span', { className: 'mg-pulse', 'aria-hidden': 'true' }),
@@ -856,6 +1040,7 @@ window.__ModuleLoader__.load({
                   title: t('barCountsFull', { done: doneCount, total })
                 }, t('barCounts', { done: doneCount, total })) : null),
             view ? (ownDriver ? runButtons : null) : null,
+            mainControls,
             h('button', {
               type: 'button', className: 'mg-icon mg-bar-btn',
               'aria-label': open ? t('barCollapse') : t('barExpand'),
@@ -1210,14 +1395,32 @@ window.__ModuleLoader__.load({
         const translator = registerMessages(ctx);
         const t = (key, vars) => translate(translator, key, vars);
         const api = createAdapter(ctx);
-        const Dock = createDock({ api, t });
-        try {
-          const dispose = slots.inject(SLOT, () => slots.register({ name: SLOT, id: ENTRY_ID, order: 20, locale: LOCALE_NS }, Dock));
-          if (typeof dispose === 'function' && typeof ctx.effect === 'function') {
-            ctx.effect(() => dispose);
+        const sidebar = getService(ctx, 'sidebarRight');
+        const openTimeline = (sessionId) => {
+          if (!sidebar || typeof sidebar.openTabIn !== 'function') return;
+          sidebar.openTabIn(sessionId, 'timeline');
+        };
+        const Dock = createDock({ api, t, openTimeline });
+        // One composer row, not three: this entry renders the side-goal bar
+        // and folds the built-in goal bar and the timeline task strip into it.
+        // Entries registered here shadow shipped entries with the same slot
+        // id (plugin entries always rank below shipped ones), so the two
+        // shadow entries render nothing; their content is in Dock.
+        const Hidden = () => null;
+        const entries = [
+          { id: ENTRY_ID, order: 20, component: Dock },
+          { id: 'goal', order: 10, component: Hidden },
+          { id: 'timeline', order: 20, component: Hidden }
+        ];
+        for (const entry of entries) {
+          try {
+            const dispose = slots.inject(SLOT, () => slots.register({ name: SLOT, id: entry.id, order: entry.order, locale: LOCALE_NS }, entry.component));
+            if (typeof dispose === 'function' && typeof ctx.effect === 'function') {
+              ctx.effect(() => dispose);
+            }
+          } catch (error) {
+            try { console.warn('[multi-goals] could not register the dock entry "' + entry.id + '":', error); } catch { /* ignore */ }
           }
-        } catch (error) {
-          try { console.warn('[multi-goals] could not register the dock entry:', error); } catch { /* ignore */ }
         }
       }
     };

@@ -1,6 +1,6 @@
 {
   "name": "@osman3n/dsh-multi-goals",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "private": true,
   "description": "Multi-goal manager for DeepSeek Harness: one main goal plus an ordered list of side goals, chat proposals confirmed by the user, unattended goal rounds, and a goal bar above the composer.",
   "type": "module",
