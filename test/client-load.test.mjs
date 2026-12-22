@@ -755,10 +755,97 @@ test('with the built-in goal the main row shows its phase and rounds, and the pl
     assert.ok(panel, 'the board opens');
     const panelText = text(panel);
     assert.match(panelText, /Ship the built-in goal/);
-    assert.match(panelText, /Built-in goal \(active\) · 2\/50 rounds/);
+    assert.doesNotMatch(panelText, /Built-in goal \(active\) · 2\/50 rounds/, 'round meta stays folded until asked for');
+    const details = findButtonText(mini.inst.lastTree, 'Details');
+    assert.ok(details, 'the main goal header has a details toggle');
+    assert.equal(details.props['aria-expanded'], 'false');
+    assert.equal(details.props['aria-controls'], 'multi-goals-main-details');
+    details.props.onClick();
+    await tick();
+    const opened = byClass(mini.inst.lastTree, 'mg-main-details')[0];
+    assert.ok(opened, 'clicking Details reveals the details block');
+    assert.equal(opened.props.id, 'multi-goals-main-details');
+    assert.match(text(opened), /Built-in goal \(active\) · 2\/50 rounds/);
+    const hide = findButtonText(mini.inst.lastTree, 'Hide details');
+    assert.ok(hide, 'the button now offers to fold the details again');
+    assert.equal(hide.props['aria-expanded'], 'true');
+    hide.props.onClick();
+    await tick();
+    assert.equal(byClass(mini.inst.lastTree, 'mg-main-details').length, 0, 'clicking Hide details folds it again');
     assert.equal(byClass(mini.inst.lastTree, 'mg-run-btn').length, 0, 'no run buttons inside the panel either');
   } finally {
     mini.unmount();
+  }
+});
+
+test('the main goal details fold by default and the toggle is remembered', async () => {
+  const store = new Map();
+  const storage = {
+    getItem: (key) => (store.has(key) ? store.get(key) : null),
+    setItem: (key, value) => { store.set(key, String(value)); }
+  };
+  const view = makeNativeView('blocked', 'armed');
+  view.mainGoal = { ...view.mainGoal, note: 'Waiting on your answer to the budget question.' };
+
+  const openMain = async (dock, instance, session) => {
+    instance.mount(dock, { sessionId: session, keyboard: { state: {} } });
+    await tick();
+    byClass(instance.inst.lastTree, 'mg-bar-main')[0].props.onClick();
+    await tick();
+    return instance.inst.lastTree;
+  };
+
+  const harness = makeDockHarness(() => view, { storage });
+  try {
+    // Folded at first: neither the round meta nor the blocked note is on screen.
+    let tree = await openMain(harness.Dock, harness.mini, 'session-native');
+    assert.equal(byClass(tree, 'mg-main-details').length, 0);
+    assert.doesNotMatch(text(tree), /Waiting on your answer/);
+    assert.doesNotMatch(text(tree), /Built-in goal \(blocked\)/);
+    assert.equal(findButtonText(tree, 'Details').props['aria-expanded'], 'false');
+
+    // One click shows both the round meta and the blocked note.
+    findButtonText(tree, 'Details').props.onClick();
+    await tick();
+    tree = harness.mini.inst.lastTree;
+    const block = byClass(tree, 'mg-main-details')[0];
+    assert.ok(block);
+    assert.match(text(block), /Built-in goal \(blocked\) · 2\/50 rounds/);
+    assert.match(text(block), /Waiting on your answer to the budget question\./);
+    assert.equal(store.get('dsh-multi-goals:main-details'), '1');
+    assert.equal(findButtonText(tree, 'Hide details').props['aria-expanded'], 'true');
+  } finally {
+    harness.mini.unmount();
+  }
+
+  // A fresh mount (like a page reload) opens with the remembered choice.
+  const reloaded = makeDockHarness(() => view, { storage });
+  try {
+    const tree = await openMain(reloaded.Dock, reloaded.mini, 'session-native');
+    assert.ok(findButtonText(tree, 'Hide details'));
+    assert.match(text(byClass(tree, 'mg-main-details')[0]), /Waiting on your answer/);
+    findButtonText(tree, 'Hide details').props.onClick();
+    await tick();
+    assert.equal(store.get('dsh-multi-goals:main-details'), '0');
+    assert.equal(byClass(reloaded.mini.inst.lastTree, 'mg-main-details').length, 0);
+  } finally {
+    reloaded.mini.unmount();
+  }
+
+  // Storage that throws (a locked-down browser) only costs the memory; the
+  // toggle itself still works for this visit.
+  const failing = {
+    getItem() { throw new Error('denied'); },
+    setItem() { throw new Error('denied'); }
+  };
+  const locked = makeDockHarness(() => view, { storage: failing });
+  try {
+    const tree = await openMain(locked.Dock, locked.mini, 'session-native');
+    findButtonText(tree, 'Details').props.onClick();
+    await tick();
+    assert.ok(byClass(locked.mini.inst.lastTree, 'mg-main-details')[0], 'the toggle still works without storage');
+  } finally {
+    locked.mini.unmount();
   }
 });
 
@@ -800,6 +887,7 @@ function makeNativeView(phase, activation) {
 function makeDockHarness(getView, options = {}) {
   let definition;
   const win = { __ModuleLoader__: { load(def) { definition = def; } } };
+  if (options.storage) win.localStorage = options.storage;
   // eslint-disable-next-line no-new-func
   new Function('window', 'document', 'setInterval', 'clearInterval', 'console', source)(
     win,
@@ -856,6 +944,7 @@ function makeDockHarness(getView, options = {}) {
   plugin.apply(ctx);
   return {
     mini,
+    win,
     registrations,
     calls,
     Dock: registrations.find((r) => r.entry.id === 'multi-goals').component
@@ -1058,9 +1147,10 @@ test('the built-in goal row offers edit, pause/resume and a two-step clear', asy
     const editor = byClass(tree, 'mg-textarea')[0];
     assert.ok(editor, 'the main goal editor is open');
     assert.equal(editor.props.value, 'Ship the built-in goal');
-    assert.match(text(byClass(tree, 'mg-panel')[0]), /Built-in goal \(active\) · 2\/50 rounds/);
+    assert.equal(byClass(tree, 'mg-details-toggle').length, 0, 'the details toggle hides while the main goal is being edited');
     findButton(tree, 'Cancel').props.onClick();
     await tick();
+    assert.ok(findButtonText(mini.inst.lastTree, 'Details'), 'the details toggle comes back after canceling');
     byClass(mini.inst.lastTree, 'mg-bar-main')[0].props.onClick();
     await tick();
     tree = mini.inst.lastTree;

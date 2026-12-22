@@ -19,6 +19,7 @@ Then reload the page. No build step, no dependencies. The bar stays hidden until
 Click the bar above the composer to open the board.
 
 - **Main goal** is what the session is aiming at. It is DSH's built-in goal, so the board edits that same goal: tick the circle to complete it, use the pencil to change the text.
+- **Details** in the main-goal header unfolds the round counter and any note the agent wrote on the goal. It starts folded, and the page remembers whether you opened it.
 - **Side goals** are the smaller steps alongside it. Drag a row (or use ↑ ↓) to set the order, top first. The first open goal carries the **Next** badge. Tick a goal to mark it done; a blocked goal stays visible with `!` and can be retried with a click.
 - **Scope** keeps the list to this Session, the whole Workspace, or a Project.
 - **Auto** on means the agent may reorder side goals; off means only you set the order.

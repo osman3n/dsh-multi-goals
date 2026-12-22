@@ -30,6 +30,7 @@ window.__ModuleLoader__.load({
     const ENTRY_ID = 'multi-goals';
     const LOCALE_NS = 'multi-goals';
     const PANEL_ID = 'multi-goals-panel';
+    const MAIN_DETAILS_ID = 'multi-goals-main-details';
     const POLL_MS = 1200;
     const SCOPES = ['session', 'workspace', 'project'];
 
@@ -104,6 +105,8 @@ window.__ModuleLoader__.load({
       mainReopen: 'Reopen the main goal',
       mainDoneHint: 'Mark the main goal done',
       mainReopenHint: 'Reopen the main goal',
+      mainDetailsShow: 'Details',
+      mainDetailsHide: 'Hide details',
       sideSection: 'Side goals',
       orderHint: 'Top first',
       nextBadge: 'Next',
@@ -205,6 +208,8 @@ window.__ModuleLoader__.load({
       mainReopen: '重新打开主目标',
       mainDoneHint: '将主目标标记为完成',
       mainReopenHint: '重新打开主目标',
+      mainDetailsShow: '详情',
+      mainDetailsHide: '收起详情',
       sideSection: '支线目标',
       orderHint: '越上越先',
       nextBadge: '下一个',
@@ -422,6 +427,10 @@ window.__ModuleLoader__.load({
 .mg-goal-title[data-done="true"]{color:var(--dsw-alias-label-secondary,#6e7781);text-decoration:line-through;font-weight:400;}
 .mg-next{display:inline-flex;align-items:center;height:16px;padding:0 5px;border-radius:5px;background:color-mix(in srgb,var(--dsw-alias-brand-primary,#2563eb) 10%,transparent);color:var(--dsw-alias-brand-primary,#2563eb);font-size:10px;font-weight:600;letter-spacing:.02em;line-height:1;white-space:nowrap;}
 .mg-note{margin:0;font-size:11.5px;line-height:1.4;color:var(--dsw-alias-label-secondary,#6e7781);white-space:pre-wrap;overflow-wrap:anywhere;}
+.mg-details-toggle{display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 6px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary,#6e7781);font:inherit;font-size:11.5px;line-height:1;cursor:pointer;white-space:nowrap;}
+.mg-details-toggle:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2,rgba(127,127,127,.1)));color:var(--dsw-alias-label-primary,#1f2328);}
+.mg-details-toggle:disabled{opacity:.38;cursor:default;}
+.mg-main-details{display:flex;flex-direction:column;gap:3px;margin:6px 0 0 25px;padding-left:9px;border-left:2px solid var(--dsw-alias-border-l2,#c4cdd5);}
 .mg-goal-actions{display:flex;align-items:flex-start;flex:none;gap:0;}
 .mg-order{display:inline-flex;align-items:center;gap:0;flex:none;}
 .mg-extra{display:inline-flex;align-items:center;gap:0;flex:none;margin-left:2px;}
@@ -567,6 +576,25 @@ window.__ModuleLoader__.load({
       return Math.min(percent, ratio < 1 ? 100 - 10 ** -decimals : 100).toFixed(decimals);
     }
 
+    // The main goal's details (round meta and the built-in goal's blocked
+    // note) stay folded unless the user asks for them. The choice is a view
+    // preference, so the browser's own storage remembers it across reloads.
+    const MAIN_DETAILS_KEY = 'dsh-multi-goals:main-details';
+    function readMainDetails() {
+      try {
+        return typeof window !== 'undefined' && window.localStorage
+          ? window.localStorage.getItem(MAIN_DETAILS_KEY) === '1'
+          : false;
+      } catch { return false; }
+    }
+    function writeMainDetails(value) {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          window.localStorage.setItem(MAIN_DETAILS_KEY, value ? '1' : '0');
+        }
+      } catch { /* storage is unavailable; the toggle still works for this visit */ }
+    }
+
     const SCOPE_KEY = { session: 'scopeSession', workspace: 'scopeWorkspace', project: 'scopeProject' };
     const SCOPE_HINT_KEY = { session: 'scopeSessionHint', workspace: 'scopeWorkspaceHint', project: 'scopeProjectHint' };
 
@@ -601,6 +629,7 @@ window.__ModuleLoader__.load({
         const [deleteId, setDeleteId] = React.useState(null);
         const [drag, setDrag] = React.useState(null);
         const [clearAsk, setClearAsk] = React.useState(false);
+        const [detailsOpen, setDetailsOpen] = React.useState(readMainDetails);
 
         const alive = React.useRef(true);
         const seq = React.useRef(0);
@@ -778,6 +807,16 @@ window.__ModuleLoader__.load({
 
         const pauseMain = () => { act('pauseMain', {}); };
         const resumeMain = () => { act('resumeMain', {}); };
+
+        // The main goal's details stay folded until asked for; remember the
+        // choice so a reload does not bring the long blocked note back.
+        const toggleDetails = () => {
+          setDetailsOpen((prev) => {
+            const next = !prev;
+            writeMainDetails(next);
+            return next;
+          });
+        };
 
         const askClearMain = () => {
           setClearAsk(true);
@@ -1064,6 +1103,7 @@ window.__ModuleLoader__.load({
 
         const renderMain = () => {
           const mainDone = !!main && main.status === 'done';
+          const hasDetails = !!(builtin || (main && main.note));
           let body;
           if (mainEditing) {
             body = h('form', {
@@ -1115,15 +1155,24 @@ window.__ModuleLoader__.load({
             h('div', { className: 'mg-sec-head' },
               h('span', { className: 'mg-eyebrow' }, t('mainLabel')),
               h('span', { className: 'mg-grow' }),
+              view && !mainEditing && hasDetails ? h('button', {
+                type: 'button', className: 'mg-details-toggle',
+                'aria-expanded': detailsOpen ? 'true' : 'false',
+                'aria-controls': MAIN_DETAILS_ID,
+                title: detailsOpen ? t('mainDetailsHide') : t('mainDetailsShow'),
+                onClick: toggleDetails
+              }, t(detailsOpen ? 'mainDetailsHide' : 'mainDetailsShow'), icon(detailsOpen ? 'chevronUp' : 'chevron', { size: 11 })) : null,
               view && main && !mainEditing ? h('button', {
                 type: 'button', className: 'mg-icon mg-small', disabled: busyNow,
                 title: t('mainEdit'), 'aria-label': t('mainEdit'), onClick: beginMainEdit
               }, icon('pencil', { size: 13 })) : null
             ),
             body,
-            builtin ? h('div', { className: 'mg-note', style: { marginTop: 4, marginLeft: 25 } },
-              t('builtinMeta', { phase: builtin.phase, round: builtin.roundsStarted, max: builtin.maxGoalRounds })) : null,
-            main && main.note ? h('div', { className: 'mg-note', style: { marginTop: 4, marginLeft: 25 } }, main.note) : null
+            hasDetails && detailsOpen && !mainEditing ? h('div', { className: 'mg-main-details', id: MAIN_DETAILS_ID },
+              builtin ? h('div', { className: 'mg-note' },
+                t('builtinMeta', { phase: builtin.phase, round: builtin.roundsStarted, max: builtin.maxGoalRounds })) : null,
+              main && main.note ? h('div', { className: 'mg-note' }, main.note) : null
+            ) : null
           );
         };
 
