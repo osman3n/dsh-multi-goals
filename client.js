@@ -348,7 +348,7 @@ window.__ModuleLoader__.load({
     // ---------------------------------------------------------------------
 
     const CSS = `
-.mg-root{position:relative;width:calc(100% - var(--dsh-composer-side-clearance,0px) - var(--dsh-composer-side-clearance,0px) - var(--dsh-composer-dock-inset,0px) - var(--dsh-composer-dock-inset,0px) - var(--dsh-composer-dock-inset,0px) - var(--dsh-composer-dock-inset,0px));max-width:calc(var(--dsh-composer-card-max-width,760px) - 4 * var(--dsh-composer-dock-inset,0px));margin:0 auto 2px;font-size:var(--dsh-content-font-size,13px);line-height:1.45;color:var(--dsw-alias-label-primary,#1f2328);}
+.mg-root{position:relative;container-type:inline-size;width:calc(100% - var(--dsh-composer-side-clearance,0px) - var(--dsh-composer-side-clearance,0px) - var(--dsh-composer-dock-inset,0px) - var(--dsh-composer-dock-inset,0px) - var(--dsh-composer-dock-inset,0px) - var(--dsh-composer-dock-inset,0px));max-width:calc(var(--dsh-composer-card-max-width,760px) - 4 * var(--dsh-composer-dock-inset,0px));margin:0 auto 2px;font-size:var(--dsh-content-font-size,13px);line-height:1.45;color:var(--dsw-alias-label-primary,#1f2328);}
 .mg-root *{box-sizing:border-box;}
 .mg-bar{display:flex;align-items:center;gap:10px;width:100%;max-width:calc(var(--dsh-composer-card-max-width,760px) - 4 * var(--dsh-composer-dock-inset,0px));height:36px;margin:0 auto;padding:4px 5px 4px 12px;border-radius:var(--dsw-radius-md,10px);background:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-1,#fff));box-shadow:0 0 0 var(--dsh-hairline-width,1px) var(--dsw-alias-border-l1,#d8dee4),var(--dsw-elevation-panel,0 2px 8px rgba(15,23,42,.08));-webkit-backdrop-filter:var(--dsw-menu-backdrop-filter,none);backdrop-filter:var(--dsw-menu-backdrop-filter,none);}
 .mg-root[data-open="true"] .mg-bar{border-radius:0 0 var(--dsw-radius-md,10px) var(--dsw-radius-md,10px);}
@@ -455,7 +455,7 @@ window.__ModuleLoader__.load({
 .mg-switch-knob{position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s ease;}
 .mg-switch[aria-checked="true"] .mg-switch-track{background:var(--dsw-alias-brand-primary,#2563eb);}
 .mg-switch[aria-checked="true"] .mg-switch-knob{transform:translateX(10px);}
-.mg-tl{display:inline-flex;align-items:center;gap:6px;flex:0 1 150px;min-width:46px;max-width:180px;padding:0;margin:0;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary,#6e7781);font:inherit;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;}
+.mg-tl{display:inline-flex;align-items:center;gap:6px;flex:0 0 150px;max-width:180px;padding:0;margin:0;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary,#6e7781);font:inherit;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;}
 .mg-tl[data-clickable="true"]{cursor:pointer;padding:3px 4px;margin:-3px -2px;}
 .mg-tl[data-clickable="true"]:hover{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2,rgba(127,127,127,.1)));color:var(--dsw-alias-label-primary,#1f2328);}
 .mg-tl[data-clickable="true"]:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#2563eb);outline-offset:2px;}
@@ -472,7 +472,11 @@ window.__ModuleLoader__.load({
 @keyframes mg-pulse{0%,100%{opacity:.35}50%{opacity:1}}
 @keyframes mg-in{from{opacity:0;transform:translateY(4px) scale(.99)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.mg-pulse,.mg-panel{animation:none}.mg-icon,.mg-link,.mg-btn,.mg-goal,.mg-check,.mg-switch-track,.mg-switch-knob,.mg-extra,.mg-bar,.mg-tl-fill{transition:none}}
-@media (max-width:560px){.mg-tl{flex-basis:104px;min-width:42px;}.mg-bar-confirm-ask{display:none;}}
+/* The bar lives in a dock that is only as wide as the composer column, which
+   shrinks when a side panel is open - viewport media queries do not see that.
+   Size against the bar's own inline size instead. */
+@container (max-width:560px){.mg-bar-label{display:none}.mg-tl{flex-basis:112px}.mg-bar-confirm-ask{display:none}}
+@container (max-width:420px){.mg-bar-count{display:none}.mg-tl{flex-basis:96px}}
 `;
 
     // ---------------------------------------------------------------------
