@@ -31,13 +31,15 @@ The bar also folds in the built-in goal's controls: pause/resume, edit (pencil) 
 
 While the built-in goal is active, DSH's own goal rounds keep the session going. On each round the agent reads the board and works the topmost open side goal, then updates it with a short note (evidence for done, the reason for blocked).
 
+When the last open side goal is marked done, the board completes the active main goal too, so DSH's goal rounds stop with the work. A paused or blocked main goal is left as you set it. When every goal is done the bar reads **All goals done**.
+
 The plugin does not start a second round driver. On a host without DSH's goal service, the board falls back to its own stored main goal and shows its own ▶ run button (with pause and stop).
 
 ### With the agent
 
 Just say what you want, for example *"My main goal is to ship v1. My side goals: write the release notes, then update the docs."* The agent files a **proposed change** on the board; nothing changes until you press **Confirm**.
 
-The agent reads and updates the board through `multi_goal_status`, `multi_goal_propose`, `multi_goal_set` and `multi_goal_reorder`. It cannot complete the main goal, delete goals, or confirm its own proposals.
+The agent reads and updates the board through `multi_goal_status`, `multi_goal_propose`, `multi_goal_set` and `multi_goal_reorder`. It cannot complete the main goal with `multi_goal_set` (the built-in `update_goal` is the way), delete goals, or confirm its own proposals. Marking the last open side goal done completes the active main goal.
 
 ### `/goal` shortcuts
 

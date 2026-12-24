@@ -1209,6 +1209,37 @@ test('a done built-in goal has no pause/resume control; a disarmed one offers re
   }
 });
 
+test('the bar reads All goals done once the main goal and every side goal are complete', async () => {
+  const base = makeNativeView('complete', 'armed');
+  let current = {
+    ...base,
+    complete: true,
+    counts: { total: 1, pending: 0, in_progress: 0, done: 1, blocked: 0 },
+    goals: [{ id: 'g-one', title: 'Side one', status: 'done', note: 'verified', order: 0 }]
+  };
+  const harness = makeDockHarness(() => current, {});
+  const { mini } = harness;
+  try {
+    mini.mount(harness.Dock, { sessionId: 'session-all-done', keyboard: { state: {} } });
+    await tick();
+    let tree = mini.inst.lastTree;
+    assert.equal(text(byClass(tree, 'mg-bar-label')[0]), 'All goals done');
+
+    // Main goal done but one side goal still open: not all goals are done yet.
+    current = {
+      ...current,
+      complete: false,
+      counts: { total: 1, pending: 1, in_progress: 0, done: 0, blocked: 0 },
+      goals: [{ ...current.goals[0], status: 'pending' }]
+    };
+    await tick(1300);
+    tree = mini.inst.lastTree;
+    assert.equal(text(byClass(tree, 'mg-bar-label')[0]), 'Goal achieved');
+  } finally {
+    mini.unmount();
+  }
+});
+
 test('the bar keeps the built-in goal-bar width formula and clean icon styling', () => {
   // Same responsive cap as the built-in GoalBar: the dock width minus side
   // clearance and composer insets, capped to the composer card max width.

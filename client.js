@@ -70,6 +70,7 @@ window.__ModuleLoader__.load({
       barActive: 'Ongoing goal',
       barSide: 'Side goals',
       barDone: 'Goal achieved',
+      barAllDone: 'All goals done',
       barPaused: 'Paused goal',
       barBlocked: 'Blocked goal',
       barInactive: 'Inactive goal',
@@ -173,6 +174,7 @@ window.__ModuleLoader__.load({
       barActive: '进行中的目标',
       barSide: '支线目标',
       barDone: '目标已达成',
+      barAllDone: '全部目标已完成',
       barPaused: '已暂停的目标',
       barBlocked: '受阻的目标',
       barInactive: '待继续的目标',
@@ -948,7 +950,8 @@ window.__ModuleLoader__.load({
 
         let barLabel = t('barTitle');
         if (view) {
-          if (main && main.status === 'done') barLabel = t('barDone');
+          if (view.complete) barLabel = t('barAllDone');
+          else if (main && main.status === 'done') barLabel = t('barDone');
           else if (main) {
             barLabel = main.status === 'paused' ? t('barPaused')
               : main.status === 'blocked' ? t('barBlocked')

@@ -27,7 +27,7 @@ const GUIDANCE = [
   'Use multi_goal_status to read the board. Work on the open side goals in list order, top first.',
   'Use multi_goal_set to mark a side goal in_progress, done or blocked; done and blocked require a note with the evidence or concrete reason.',
   'Use multi_goal_reorder only while the board shows Auto on; on Auto off the user owns the order. Use multi_goal_propose when the user asks to change the plan; it waits for the user to confirm.',
-  'The main goal is handled with the built-in goal tools (get_goal / update_goal), not multi_goal_set: mark it complete with update_goal only when its objective is actually achieved and the side goals are done. The board checkbox is the user\'s shortcut for the same change.',
+  'The main goal is handled with the built-in goal tools (get_goal / update_goal), not multi_goal_set: mark it complete with update_goal only when its objective is actually achieved and the side goals are done. Marking the last open side goal done also completes DSH\'s active main goal automatically, and its goal rounds then stop — so only mark a side goal done when its work is verified. The board checkbox is the user\'s shortcut for the same change.',
 ].join('\n');
 
 function installGuidance(ctx, log) {

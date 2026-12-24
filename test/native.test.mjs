@@ -362,6 +362,71 @@ test('agent tools work with the native main goal', async () => {
   assert.equal(h.goals.get(h.agent), undefined);
 });
 
+test('the last done side goal completes the active main goal, so the goal rounds stop', async () => {
+  const h = harness();
+  h.goals.create(h.agent, { objective: 'Ship the native goal', maxGoalRounds: 50 });
+  let view = h.service.addGoal(h.id, { title: 'Side A' });
+  view = h.service.addGoal(h.id, { title: 'Side B' });
+  const [a, b] = view.goals;
+  const completes = () => h.goals.calls.filter((c) => c.op === 'complete').length;
+
+  view = h.service.setStatus(h.id, { goalId: a.id, status: 'done', note: 'verified by hand' });
+  assert.equal(h.goals.get(h.agent).phase, 'active', 'one goal still open: the main goal stays active');
+  assert.equal(view.complete, false);
+
+  view = h.service.setStatus(h.id, { goalId: b.id, status: 'in_progress', note: 'halfway' });
+  assert.equal(h.goals.get(h.agent).phase, 'active');
+
+  view = h.service.setStatus(h.id, { goalId: b.id, status: 'done', note: 'all checks pass' });
+  assert.equal(h.goals.get(h.agent).phase, 'complete', 'the active main goal completes with the last side goal');
+  assert.equal(h.goals.get(h.agent).activation, 'disarmed');
+  assert.equal(view.mainGoal.status, 'done');
+  assert.equal(view.complete, true);
+  assert.equal(completes(), 1);
+  assert.equal(h.goals.calls.filter((c) => c.op === 'pause').length, 0, 'the main goal is completed, not paused');
+
+  // The tool result tells the agent the loop is over.
+  const tools = Object.fromEntries(createTools(h.service).map((tool) => [tool.name, tool]));
+  const again = await tools.multi_goal_set.execute({ goalId: b.id, status: 'done', note: 'still done' }, { agent: h.agent });
+  const rendered = tools.multi_goal_set.output.render({}, again)[0].text;
+  assert.match(rendered, /All goals done: the main goal and every side goal are complete/);
+  assert.match(rendered, /Main goal \(done\): Ship the native goal/);
+  assert.equal(completes(), 1, 'an already complete main goal is not completed twice');
+});
+
+test('the automatic completion leaves paused, blocked or unfinished main goals alone', () => {
+  const h = harness();
+  h.goals.create(h.agent, { objective: 'Ship the native goal' });
+  let view = h.service.addGoal(h.id, { title: 'Side A' });
+  view = h.service.addGoal(h.id, { title: 'Side B' });
+  const [a, b] = view.goals;
+
+  // A blocked side goal is not done: the main goal stays active.
+  h.service.setStatus(h.id, { goalId: a.id, status: 'done', note: 'verified' });
+  view = h.service.setStatus(h.id, { goalId: b.id, status: 'blocked', note: 'needs a key' });
+  assert.equal(h.goals.get(h.agent).phase, 'active');
+  assert.equal(view.complete, false);
+  assert.equal(h.goals.calls.filter((c) => c.op === 'complete').length, 0);
+
+  // Paused main goal: finishing the side goals does not complete it for the user.
+  h.goals.pause(h.agent, { id: 'goal-1', revision: 1 });
+  view = h.service.setStatus(h.id, { goalId: b.id, status: 'done', note: 'key arrived' });
+  assert.equal(h.goals.get(h.agent).phase, 'paused');
+  assert.equal(view.complete, false);
+  assert.equal(h.goals.calls.filter((c) => c.op === 'complete').length, 0);
+
+  // Blocked main goal is the user's call too.
+  const second = harness();
+  second.goals.create(second.agent, { objective: 'Ship the native goal' });
+  let other = second.service.addGoal(second.id, { title: 'Side A' });
+  second.goals.current.get(second.agent).phase = 'blocked';
+  second.goals.current.get(second.agent).activation = 'disarmed';
+  other = second.service.setStatus(second.id, { goalId: other.goals[0].id, status: 'done', note: 'verified' });
+  assert.equal(second.goals.get(second.agent).phase, 'blocked');
+  assert.equal(other.complete, false);
+  assert.equal(second.goals.calls.filter((c) => c.op === 'complete').length, 0);
+});
+
 test('the plugin round driver yields to the built-in goal driver', async () => {
   const h = harness();
   h.goals.create(h.agent, { objective: 'Ship the native goal' });
